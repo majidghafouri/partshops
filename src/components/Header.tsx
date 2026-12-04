@@ -103,7 +103,7 @@ export default function Header({ user, unreadCount = 0 }: { user: SessionUser | 
                     <div className="absolute top-full left-0 w-52 bg-surface-elevated border border-border rounded-xl shadow-2xl py-2 mt-1 z-50">
                       <div className="px-4 py-2 border-b border-border mb-1">
                         <p className="text-sm font-medium truncate">{user.name}</p>
-                        <p className="text-xs text-muted truncate" dir="ltr">{user.phone ?? user.email}</p>
+                        <p className="text-xs text-muted truncate" dir="ltr">{user.email ?? user.phone}</p>
                       </div>
                       <Link href={dashboardHref} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-hover text-sm">
                         <DashboardIcon className="w-4 h-4" />
