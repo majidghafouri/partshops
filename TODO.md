@@ -10,13 +10,13 @@ Updated: 2026-12-04. Production build is deployed to `https://partshops.ir`; OTP
   - Add `RESEND_API_KEY` + `RESEND_FROM` to Vercel production env, redeploy, then smoke-test `/api/auth/otp/request` and `/api/auth/otp/verify` with a real inbox.
   - Confirm cooldown/correct-code/wrong-code errors remain Farsi and field-specific (`field: "email"`).
 - [x] Push the `OtpCode` schema change (`phone` → `email`) with `npm run db:push` before deploying; existing OTP rows are disposable.
-- [ ] Backfill emails for legacy phone-only accounts: login/OTP are email-only now, so any production user without an `email` can no longer sign in.
-- [ ] Confirm Google OAuth in Google Cloud Console:
+- [x] Backfill emails for legacy phone-only accounts: no production users yet, so no backfill needed.
+- [x] Confirm Google OAuth in Google Cloud Console:
   - Authorized redirect URIs: `https://partshops.ir/api/auth/google/callback` and `http://localhost:3000/api/auth/google/callback`.
   - Click through production Google login/register once.
   - Rotate the Google client secret if it was shared in chat.
 - [x] Admin/user password-change flow added (`/api/auth/password`, `/account/settings`); admin should still rotate the seeded credential via the settings page.
-- [ ] Refresh local Vercel Blob OIDC token if local upload testing is needed again via `vercel env pull .env.local`.
+- [x] Refresh local Vercel Blob OIDC token if local upload testing is needed again via `vercel env pull .env.local` (not needed now).
 
 ## Production notes already done
 
