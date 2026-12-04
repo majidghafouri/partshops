@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Phone, Lock, Eye, EyeOff, ArrowLeft, Loader2, MessageSquare, CheckCircle2, Sparkles } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2, MessageSquare, CheckCircle2, Sparkles } from "lucide-react";
 import GoogleButton from "@/components/GoogleButton";
 
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -18,11 +18,10 @@ export default function LoginClient() {
   const nextUrl = searchParams.get("next") || null;
   const googleError = searchParams.get("error");
   const [mode, setMode] = useState<"password" | "otp">("password");
-  const [method, setMethod] = useState<"email" | "phone">("phone");
   const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [otpPhone, setOtpPhone] = useState("");
+  const [otpEmail, setOtpEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [countdown, setCountdown] = useState(0);
@@ -90,7 +89,7 @@ export default function LoginClient() {
       const res = await fetch("/api/auth/otp/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: otpPhone }),
+        body: JSON.stringify({ email: otpEmail }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -118,7 +117,7 @@ export default function LoginClient() {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: otpPhone, code: otpCode }),
+        body: JSON.stringify({ email: otpEmail, code: otpCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -167,7 +166,7 @@ export default function LoginClient() {
           </p>
           <ul className="space-y-3 text-sm">
             {[
-              "ورود سریع با موبایل یا ایمیل",
+              "ورود سریع با ایمیل",
               "ورود با کد یکبار مصرف",
               "ورود با حساب گوگل",
               "دسترسی به پنل فروشندگی",
@@ -240,46 +239,25 @@ export default function LoginClient() {
 
             {mode === "password" ? (
               <>
-                <div className="flex bg-surface-hover rounded-xl p-1 mb-4">
-                  <button
-                    onClick={() => setMethod("phone")}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      method === "phone" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                    موبایل
-                  </button>
-                  <button
-                    onClick={() => setMethod("email")}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      method === "email" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    ایمیل
-                  </button>
-                </div>
-
                 <form onSubmit={handlePasswordLogin} noValidate className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-muted-foreground mb-2">
-                      {method === "phone" ? "شماره موبایل" : "آدرس ایمیل"}
+                      آدرس ایمیل
                     </label>
                     <div className="relative">
                       <input
-                        type={method === "phone" ? "tel" : "email"}
+                        type="email"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder={method === "phone" ? "۰۹۱۲۱۲۳۴۵۶۷" : "example@email.com"}
+                        placeholder="example@email.com"
                         className={fieldClass(
                           "identifier",
                           inputClass
                         )}
-                        dir={method === "phone" ? "ltr" : "rtl"}
+                        dir="ltr"
                       />
                       <span className="absolute right-4 top-1/2 -translate-y-1/2">
-                        {method === "phone" ? <Phone className="w-4 h-4 text-muted" /> : <Mail className="w-4 h-4 text-muted" />}
+                        <Mail className="w-4 h-4 text-muted" />
                       </span>
                     </div>
                     {fieldError("identifier") && <p className="mt-1 text-[11px] text-danger">{fieldError("identifier")}</p>}
@@ -327,22 +305,22 @@ export default function LoginClient() {
               <>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-2">شماره موبایل</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-2">آدرس ایمیل</label>
                     <div className="relative">
                       <input
-                        type="tel"
-                        value={otpPhone}
-                        onChange={(e) => setOtpPhone(e.target.value)}
-                        placeholder="۰۹۱۲۱۲۳۴۵۶۷"
-                        className={fieldClass("phone", inputClass)}
+                        type="email"
+                        value={otpEmail}
+                        onChange={(e) => setOtpEmail(e.target.value)}
+                        placeholder="example@email.com"
+                        className={fieldClass("email", inputClass)}
                         dir="ltr"
                         disabled={otpSent}
                       />
                       <span className="absolute right-4 top-1/2 -translate-y-1/2">
-                        <Phone className="w-4 h-4 text-muted" />
+                        <Mail className="w-4 h-4 text-muted" />
                       </span>
                     </div>
-                    {fieldError("phone") && <p className="mt-1 text-[11px] text-danger">{fieldError("phone")}</p>}
+                    {fieldError("email") && <p className="mt-1 text-[11px] text-danger">{fieldError("email")}</p>}
                   </div>
 
                   {!otpSent ? (
@@ -386,7 +364,7 @@ export default function LoginClient() {
                           onClick={() => { setOtpSent(false); setOtpCode(""); }}
                           className="text-muted hover:text-foreground"
                         >
-                          تغییر شماره
+                          تغییر ایمیل
                         </button>
                         {countdown > 0 ? (
                           <span className="text-muted">ارسال مجدد در {countdown} ثانیه</span>

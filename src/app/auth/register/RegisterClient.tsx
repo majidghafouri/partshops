@@ -3,13 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Phone, Lock, User, Eye, EyeOff, ArrowLeft, Loader2, ClipboardList, Store, CheckCircle2, Sparkles } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, ArrowLeft, Loader2, ClipboardList, Store, CheckCircle2, Sparkles } from "lucide-react";
 import GoogleButton from "@/components/GoogleButton";
 
 export default function RegisterClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [method, setMethod] = useState<"phone" | "email">("phone");
   const [role, setRole] = useState<"customer" | "seller">(
     searchParams.get("role") === "seller" ? "seller" : "customer"
   );
@@ -21,7 +20,6 @@ export default function RegisterClient() {
   const fieldError = (key: string) => fieldErrors[key];
   const fieldClass = (key: string, base: string) =>
     `${base} ${fieldError(key) ? "border-danger focus:border-danger focus:ring-danger" : ""}`;
-  const identifierField = method === "phone" ? "phone" : "email";
   const [form, setForm] = useState({
     name: "",
     identifier: "",
@@ -38,7 +36,8 @@ export default function RegisterClient() {
 
     const errors: Record<string, string> = {};
     if (!form.name.trim()) errors.name = "نام و نام خانوادگی را وارد کنید";
-    if (!form.identifier.trim()) errors[identifierField] = method === "phone" ? "شماره موبایل را وارد کنید" : "آدرس ایمیل را وارد کنید";
+    if (!form.identifier.trim()) errors.email = "آدرس ایمیل را وارد کنید";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.identifier.trim())) errors.email = "آدرس ایمیل معتبر نیست";
     if (form.password.length < 8) errors.password = "رمز عبور باید حداقل ۸ کاراکتر باشد";
     if (form.password !== form.confirmPassword) errors.confirmPassword = "رمز عبور و تکرار آن یکسان نیست";
     if (!acceptedTerms) errors.terms = "پذیرش شرایط استفاده الزامی است";
@@ -56,8 +55,7 @@ export default function RegisterClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name,
-          email: method === "email" ? form.identifier.trim() : undefined,
-          phone: method === "phone" ? form.identifier.trim() : undefined,
+          email: form.identifier.trim(),
           password: form.password,
           role: isSeller ? "SELLER" : "CUSTOMER",
         }),
@@ -183,30 +181,6 @@ export default function RegisterClient() {
                 ))}
               </div>
 
-              {/* Method tabs */}
-              <div className="flex bg-surface-hover rounded-xl p-1">
-                <button
-                  type="button"
-                  onClick={() => setMethod("phone")}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                    method === "phone" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
-                  }`}
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  موبایل
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMethod("email")}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                    method === "email" ? "bg-surface text-foreground shadow-sm" : "text-muted hover:text-foreground"
-                  }`}
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  ایمیل
-                </button>
-              </div>
-
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-2">نام و نام خانوادگی *</label>
                 <div className="relative">
@@ -223,22 +197,22 @@ export default function RegisterClient() {
 
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-2">
-                  {method === "phone" ? "شماره موبایل *" : "آدرس ایمیل *"}
+                  آدرس ایمیل *
                 </label>
                 <div className="relative">
                   <input
-                    type={method === "phone" ? "tel" : "email"}
+                    type="email"
                     value={form.identifier}
                     onChange={(event) => setForm({ ...form, identifier: event.target.value })}
-                    placeholder={method === "phone" ? "۰۹۱۲۱۲۳۴۵۶۷" : "example@email.com"}
-                    className={fieldClass(identifierField, inputClass)}
-                    dir={method === "phone" ? "ltr" : "rtl"}
+                    placeholder="example@email.com"
+                    className={fieldClass("email", inputClass)}
+                    dir="ltr"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2">
-                    {method === "phone" ? <Phone className="w-4 h-4 text-muted" /> : <Mail className="w-4 h-4 text-muted" />}
+                    <Mail className="w-4 h-4 text-muted" />
                   </span>
                 </div>
-                {fieldError(identifierField) && <p className="mt-1 text-[11px] text-danger">{fieldError(identifierField)}</p>}
+                {fieldError("email") && <p className="mt-1 text-[11px] text-danger">{fieldError("email")}</p>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
