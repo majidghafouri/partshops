@@ -1,0 +1,47 @@
+name: partshops
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file:
+      - .env.db
+    environment:
+      POSTGRES_DB: partshops
+    volumes:
+      - /opt/partshops-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d partshops"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - internal
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      secrets:
+        - env
+    image: partshops-app:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+# Next.js build needs env vars present at build time. Pass as a BuildKit secret
+# (not baked into a layer) so it never lands in the image history.
+secrets:
+  env:
+    file: .env
