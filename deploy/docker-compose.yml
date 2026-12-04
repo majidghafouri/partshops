@@ -40,8 +40,7 @@ networks:
   internal:
     driver: bridge
 
-# Next.js build needs env vars present at build time. Pass as a BuildKit secret
-# (not baked into a layer) so it never lands in the image history.
+# Build-time env (Next.js build). Kept as BuildKit secret, not baked into layers.
 secrets:
   env:
     file: .env
