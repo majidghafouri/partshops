@@ -6,7 +6,7 @@ import { verifyPassword, createSession } from "@/lib/auth";
 
 const loginSchema = z
   .object({
-    identifier: z.string().min(3, "ایمیل یا شماره موبایل الزامی است"),
+    identifier: z.string().email("ایمیل نامعتبر است"),
     password: z.string().min(1, "رمز عبور الزامی است"),
   });
 
@@ -19,16 +19,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(validationError(parsed.error), { status: 400 });
     }
 
-    const identifier = parsed.data.identifier.trim().toLowerCase();
-    const isEmail = identifier.includes("@");
+    const email = parsed.data.identifier.trim().toLowerCase();
 
-    const user = await prisma.user.findFirst({
-      where: isEmail ? { email: identifier } : { phone: identifier },
-    });
+    const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !(await verifyPassword(parsed.data.password, user.password))) {
       return NextResponse.json(
-        { error: "ایمیل/شماره موبایل یا رمز عبور اشتباه است" },
+        { error: "ایمیل یا رمز عبور اشتباه است" },
         { status: 401 }
       );
     }

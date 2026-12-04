@@ -4,19 +4,13 @@ import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, createSession } from "@/lib/auth";
 
-const registerSchema = z
-  .object({
-    name: z.string().min(2, "نام الزامی است"),
-    email: z.string().email("ایمیل نامعتبر است").optional(),
-    phone: z.string().regex(/^09\d{9}$/, "شماره موبایل نامعتبر است").optional(),
-    password: z.string().min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد"),
-    role: z.enum(["CUSTOMER", "SELLER"]).default("CUSTOMER"),
-    city: z.string().optional(),
-  })
-  .refine((data) => data.email || data.phone, {
-    message: "ایمیل یا شماره موبایل الزامی است",
-    path: ["email"],
-  });
+const registerSchema = z.object({
+  name: z.string().min(2, "نام الزامی است"),
+  email: z.string().email("ایمیل نامعتبر است"),
+  password: z.string().min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد"),
+  role: z.enum(["CUSTOMER", "SELLER"]).default("CUSTOMER"),
+  city: z.string().optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,15 +20,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(validationError(parsed.error), { status: 400 });
     }
 
-    const { name, email, phone, password, role, city } = parsed.data;
+    const { name, email, password, role, city } = parsed.data;
 
     const hashedPassword = await hashPassword(password);
 
     const user = await prisma.user.create({
       data: {
         name,
-        email,
-        phone,
+        email: email.trim().toLowerCase(),
         password: hashedPassword,
         role,
         city,
@@ -64,7 +57,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof Error && error.message.includes("Unique constraint")) {
       return NextResponse.json(
-        { error: "این ایمیل یا شماره موبایل قبلاً ثبت شده است" },
+        { error: "این ایمیل قبلاً ثبت شده است" },
         { status: 409 }
       );
     }

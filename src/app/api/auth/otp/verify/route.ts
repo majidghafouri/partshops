@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 
 const verifySchema = z.object({
-  phone: z.string().regex(/^09\d{9}$/, "شماره موبایل نامعتبر است"),
+  email: z.string().email("ایمیل نامعتبر است"),
   code: z.string().regex(/^\d{6}$/, "کد باید ۶ رقم باشد"),
 });
 
@@ -20,10 +20,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(validationError(parsed.error), { status: 400 });
     }
 
-    const { phone, code } = parsed.data;
+    const email = parsed.data.email.trim().toLowerCase();
+    const { code } = parsed.data;
 
     const recentCodes = await prisma.otpCode.findMany({
-      where: { phone, createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } },
+      where: { email, createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } },
       orderBy: { createdAt: "desc" },
     });
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { phone } });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return NextResponse.json({ error: "کاربر یافت نشد" }, { status: 404 });
     }
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         name: user.name,
+        email: user.email,
         phone: user.phone,
         role: user.role,
       },

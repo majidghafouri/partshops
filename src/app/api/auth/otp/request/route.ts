@@ -3,10 +3,10 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { generateOtpCode } from "@/lib/auth";
-import { isSmsConfigured, sendOtpSms } from "@/lib/sms";
+import { isEmailConfigured, sendOtpEmail } from "@/lib/email";
 
 const requestSchema = z.object({
-  phone: z.string().regex(/^09\d{9}$/, "شماره موبایل نامعتبر است"),
+  email: z.string().email("ایمیل نامعتبر است"),
 });
 
 const OTP_TTL_MINUTES = 5;
@@ -21,34 +21,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(validationError(parsed.error), { status: 400 });
     }
 
-    const { phone } = parsed.data;
+    const email = parsed.data.email.trim().toLowerCase();
 
     const recent = await prisma.otpCode.findFirst({
       where: {
-        phone,
+        email,
         createdAt: { gte: new Date(Date.now() - RESEND_COOLDOWN_SECONDS * 1000) },
       },
       orderBy: { createdAt: "desc" },
     });
     if (recent) {
       return NextResponse.json(
-        { error: "برای درخواست کد جدید کمی صبر کنید", field: "phone" },
+        { error: "برای درخواست کد جدید کمی صبر کنید", field: "email" },
         { status: 429 }
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { phone } });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return NextResponse.json(
-        { error: "کاربری با این شماره یافت نشد. ابتدا ثبت‌نام کنید.", field: "phone" },
+        { error: "کاربری با این ایمیل یافت نشد. ابتدا ثبت‌نام کنید.", field: "email" },
         { status: 404 }
       );
     }
 
-    const smsConfigured = isSmsConfigured();
-    if (!smsConfigured && process.env.NODE_ENV === "production") {
+    const emailConfigured = isEmailConfigured();
+    if (!emailConfigured && process.env.NODE_ENV === "production") {
       return NextResponse.json(
-        { error: "سرویس پیامک هنوز پیکربندی نشده است", field: "phone" },
+        { error: "سرویس ایمیل هنوز پیکربندی نشده است", field: "email" },
         { status: 503 }
       );
     }
@@ -56,26 +56,26 @@ export async function POST(request: NextRequest) {
     const code = generateOtpCode();
     const otp = await prisma.otpCode.create({
       data: {
-        phone,
+        email,
         code,
         expiresAt: new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000),
       },
     });
 
-    if (smsConfigured) {
+    if (emailConfigured) {
       try {
-        await sendOtpSms(phone, code);
+        await sendOtpEmail(email, code);
       } catch {
         await prisma.otpCode.delete({ where: { id: otp.id } });
         return NextResponse.json(
-          { error: "ارسال پیامک انجام نشد؛ دوباره تلاش کنید", field: "phone" },
+          { error: "ارسال ایمیل انجام نشد؛ دوباره تلاش کنید", field: "email" },
           { status: 502 }
         );
       }
     }
 
     return NextResponse.json({
-      message: "کد یکبار مصرف ارسال شد",
+      message: "کد یکبار مصرف به ایمیل شما ارسال شد",
       devCode: process.env.NODE_ENV === "production" ? undefined : code,
     });
   } catch (error) {
