@@ -3,7 +3,7 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { getAdminUserIds } from "@/lib/db";
+import { getAdminUserIds, getSellerProfileByUserId } from "@/lib/db";
 import { notifyUsers } from "@/lib/notifications";
 
 const updateSchema = z.object({
@@ -14,6 +14,34 @@ const updateSchema = z.object({
   address: z.string().optional(),
   categoryIds: z.array(z.string()).min(1, "حداقل یک دسته‌بندی انتخاب کنید"),
 });
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user || user.role !== "SELLER") {
+    return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
+  }
+
+  const profile = await getSellerProfileByUserId(user.id);
+  return NextResponse.json({
+    profile: profile
+      ? {
+          id: profile.id,
+          shopName: profile.shopName,
+          description: profile.description,
+          logo: profile.logo,
+          phone: profile.phone,
+          city: profile.city,
+          address: profile.address,
+          status: profile.status,
+          rejectionReason: profile.rejectionReason,
+          rating: profile.rating,
+          totalSales: profile.totalSales,
+          categories: profile.categories.map((row) => row.category),
+          user: profile.user,
+        }
+      : null,
+  });
+}
 
 export async function PATCH(request: NextRequest) {
   const user = await getSessionUser();

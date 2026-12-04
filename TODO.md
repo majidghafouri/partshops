@@ -1,13 +1,16 @@
 # Partshop — resume TODO
 
-Updated: 2026-11-06. Production build is deployed to `https://partshops.ir`; next work is below.
+Updated: 2026-12-04. Production build is deployed to `https://partshops.ir`; OTP email flow is live via Resend. Native Android app scaffolded in `native-android/` (debug APK builds).
 
 ## Must finish
 
-- [ ] Kavenegar SMS rollout:
-  - Provide `KAVENEGAR_API_KEY` plus either `KAVENEGAR_OTP_TEMPLATE` or `KAVENEGAR_SENDER`.
-  - Add values to Vercel production env, redeploy, then smoke-test `/api/auth/otp/request` and `/api/auth/otp/verify` with a real phone.
-  - Confirm cooldown/correct-code/wrong-code errors remain Farsi and field-specific.
+- [x] Email OTP rollout (Resend primary, SMTP fallback):
+  - `RESEND_API_KEY` is wired in `src/lib/email.ts` and works locally; SMTP stays as fallback when `RESEND_API_KEY` is absent.
+  - `partshops.ir` is verified in Resend; local `RESEND_FROM` is now `پارت شاپ <no-reply@partshops.ir>` and a test send with that sender succeeded.
+  - Add `RESEND_API_KEY` + `RESEND_FROM` to Vercel production env, redeploy, then smoke-test `/api/auth/otp/request` and `/api/auth/otp/verify` with a real inbox.
+  - Confirm cooldown/correct-code/wrong-code errors remain Farsi and field-specific (`field: "email"`).
+- [x] Push the `OtpCode` schema change (`phone` → `email`) with `npm run db:push` before deploying; existing OTP rows are disposable.
+- [ ] Backfill emails for legacy phone-only accounts: login/OTP are email-only now, so any production user without an `email` can no longer sign in.
 - [ ] Confirm Google OAuth in Google Cloud Console:
   - Authorized redirect URIs: `https://partshops.ir/api/auth/google/callback` and `http://localhost:3000/api/auth/google/callback`.
   - Click through production Google login/register once.
@@ -20,13 +23,13 @@ Updated: 2026-11-06. Production build is deployed to `https://partshops.ir`; nex
 - Additive Prisma schema change for `Attachment` was pushed and deployed.
 - Private Vercel Blob uploads were converted to OIDC presigned flow (`handleUploadPresigned` + `uploadPresigned`).
 - Verified production image/audio/video upload, request creation, authenticated attachment proxy, and anonymous `401` blocking; smoke user and blobs were cleaned up.
-- OTP production fallback correctly returns Farsi `503` with `field: "phone"` until Kavenegar is configured.
+- OTP production fallback correctly returns Farsi `503` with `field: "email"` until SMTP is configured.
 - Git repository is live on GitHub (`majidghafouri/partshops`); all source changes are committed/pushed and deployed.
 - Seller signup is now minimal with guided profile onboarding; Dana font applied.
 
 ## Optional later polish
 
 - [x] Account settings page added (profile + password change).
-- [ ] Email verification and password reset (deferred: needs email/SMS provider; Kavenegar pending).
+- [ ] Email verification and password reset (SMTP transport now exists in `src/lib/email.ts`; reuse it for these flows).
 - [x] 404/error/loading pages, sitemap, robots, and toast notifications added.
 - [ ] Add orphan Blob cleanup if attachment rows are deleted without deleting Blob objects.

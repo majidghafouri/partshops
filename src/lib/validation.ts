@@ -6,7 +6,7 @@ const labels: Record<string, string> = {
   phone: "شماره موبایل",
   password: "رمز عبور",
   confirmPassword: "تکرار رمز عبور",
-  identifier: "ایمیل یا شماره موبایل",
+  identifier: "ایمیل",
   role: "نوع حساب",
   city: "شهر",
   address: "آدرس",
