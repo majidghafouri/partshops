@@ -132,7 +132,7 @@ export default async function HomePage() {
                 </a>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">Android</span>
-                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">نسخه ۱.۰.۱</span>
+                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">نسخه ۱.۰.۲</span>
                   <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">APK مستقیم</span>
                 </div>
               </div>
