@@ -6,14 +6,57 @@ import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import type { NotificationView } from "@/lib/types";
 import { formatDate } from "@/lib/status";
 
+const NOTIFY_SOUND = "/sounds/notification.wav";
+const AUDIBLE_TYPES = new Set([
+  "NEW_REQUEST",
+  "OFFER_RECEIVED",
+  "OFFER_ACCEPTED",
+  "OFFER_ACCEPTED_CUSTOMER",
+  "REQUEST_CLOSED",
+  "REQUEST_CANCELLED",
+  "REQUEST_EXPIRED",
+  "REQUEST_SHIPPED",
+  "REQUEST_DELIVERED",
+  "SELLER_APPROVED",
+  "SELLER_REJECTED",
+  "new_request",
+  "offer_received",
+  "offer_accepted",
+  "offer_accepted_customer",
+  "request_closed",
+  "request_cancelled",
+  "request_expired",
+  "request_shipped",
+  "request_delivered",
+  "seller_approved",
+  "seller_rejected",
+]);
+
 export default function NotificationBell({ initialUnread = 0 }: { initialUnread?: number }) {
   const [unread, setUnread] = useState(initialUnread);
   const [notifications, setNotifications] = useState<NotificationView[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const lastSeenIdRef = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
+  const playSound = useCallback(() => {
+    try {
+      if (!audioRef.current) {
+        audioRef.current = new Audio(NOTIFY_SOUND);
+        audioRef.current.preload = "auto";
+        audioRef.current.volume = 0.9;
+      }
+      const audio = audioRef.current;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
       if (!res.ok) return;
@@ -21,24 +64,34 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
         unreadCount: number;
         notifications: NotificationView[];
       };
+      const latest = data.notifications[0];
+      if (!opts?.silent && latest && lastSeenIdRef.current && latest.id !== lastSeenIdRef.current) {
+        const fresh = data.notifications.find((n) => n.id === latest.id);
+        if (fresh && !fresh.isRead && AUDIBLE_TYPES.has(String(fresh.type))) playSound();
+      }
+      if (latest) lastSeenIdRef.current = latest.id;
       setUnread(data.unreadCount);
       setNotifications(data.notifications.slice(0, 8));
     } catch {
       // ignore
     }
-  }, []);
+  }, [playSound]);
 
   useEffect(() => {
-    const initial = setTimeout(load, 0);
-    const interval = setInterval(load, 15000);
-    const onRealtime = () => load();
+    const initial = setTimeout(() => load({ silent: true }), 0);
+    const interval = setInterval(() => load(), 15000);
+    const onRealtime = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { type?: string } | undefined;
+      if (detail?.type && AUDIBLE_TYPES.has(String(detail.type))) playSound();
+      load();
+    };
     window.addEventListener("partshop:realtime", onRealtime);
     return () => {
       clearTimeout(initial);
       clearInterval(interval);
       window.removeEventListener("partshop:realtime", onRealtime);
     };
-  }, [load]);
+  }, [load, playSound]);
 
   useEffect(() => {
     function handleClick(event: MouseEvent) {

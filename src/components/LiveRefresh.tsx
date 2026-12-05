@@ -1,7 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+
+const NOTIFY_SOUND = "/sounds/notification.wav";
+const AUDIBLE_TYPES = new Set([
+  "new_request",
+  "offer_received",
+  "offer_accepted",
+  "offer_accepted_customer",
+  "request_closed",
+  "request_cancelled",
+  "request_shipped",
+  "request_delivered",
+  "seller_approved",
+  "seller_rejected",
+]);
 
 const DEFAULT_EVENTS = [
   "connected",
@@ -30,16 +44,36 @@ export default function LiveRefresh({
   const router = useRouter();
   const eventKey = (types ?? DEFAULT_EVENTS).join(",");
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
     const eventNames = eventKey.split(",");
     let closed = false;
+
+    const playSound = () => {
+      try {
+        if (!audioRef.current) {
+          audioRef.current = new Audio(NOTIFY_SOUND);
+          audioRef.current.preload = "auto";
+          audioRef.current.volume = 0.9;
+        }
+        const audio = audioRef.current;
+        audio.currentTime = 0;
+        void audio.play().catch(() => {});
+      } catch {
+        // ignore autoplay/unsupported errors
+      }
+    };
 
     const handle = (event: Event) => {
       const message = event as MessageEvent;
       try {
         const data = message.data ? JSON.parse(message.data) : {};
         window.dispatchEvent(new CustomEvent("partshop:realtime", { detail: data }));
-        if (data.type !== "connected") router.refresh();
+        if (data.type && data.type !== "connected") {
+          if (AUDIBLE_TYPES.has(String(data.type))) playSound();
+          router.refresh();
+        }
       } catch {
         router.refresh();
       }

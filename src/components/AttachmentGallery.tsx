@@ -22,31 +22,44 @@ export default function AttachmentGallery({
               href={image.url}
               target="_blank"
               rel="noreferrer"
-              className="block overflow-hidden rounded-lg border border-border bg-surface"
+              className="group relative block overflow-hidden rounded-lg border border-border bg-surface"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={image.url}
                 alt="تصویر قطعه"
                 loading="lazy"
-                className="h-24 w-full object-cover transition-transform hover:scale-105"
+                className="h-24 w-full object-cover transition-transform group-hover:scale-105"
               />
+              <span className="absolute bottom-1 left-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                مشاهده
+              </span>
             </a>
           ))}
         </div>
       )}
 
       {audio && (
-        <div>
-          <p className="mb-1.5 text-[11px] text-muted">پیام صوتی مشتری</p>
-          <audio controls src={audio.url} className="h-9 w-full" />
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[11px] text-muted">پیام صوتی مشتری</p>
+            <a href={audio.url} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-primary">
+              پخش / دانلود
+            </a>
+          </div>
+          <audio controls preload="none" src={audio.url} className="h-10 w-full" />
         </div>
       )}
 
       {video && (
-        <div>
-          <p className="mb-1.5 text-[11px] text-muted">ویدیو مشتری</p>
-          <video controls src={video.url} className="max-h-64 w-full rounded-lg bg-black" />
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[11px] text-muted">ویدیو مشتری</p>
+            <a href={video.url} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-primary">
+              پخش / دانلود
+            </a>
+          </div>
+          <video controls preload="metadata" src={video.url} className="max-h-64 w-full rounded-lg bg-black" />
         </div>
       )}
     </div>
