@@ -260,7 +260,7 @@ export async function getSellerRequest(id: string, sellerId: string) {
   const isAcceptedSeller = request.acceptedSellerId === sellerId;
 
   if (request.status !== "OPEN" && !isAcceptedSeller) return null;
-  if (!hasMatchingCategory && !isAcceptedSeller) return null;
+  // OPEN requests are visible to approved sellers even when category matching is incomplete.
 
   const mapped = mapRequest(request, { viewerSellerId: sellerId });
   if (!isAcceptedSeller) {
@@ -285,24 +285,28 @@ export async function getAvailableRequestsForSeller(sellerId: string) {
     })
   ).map((row) => row.categoryId);
 
-  if (selectedCategoryIds.length === 0) return [];
-  const categoryIds = await expandCategoryIds(selectedCategoryIds);
+  const categoryIds = selectedCategoryIds.length > 0 ? await expandCategoryIds(selectedCategoryIds) : [];
+  const categorySet = new Set(categoryIds);
 
   const requests = await prisma.partRequest.findMany({
     where: {
       status: "OPEN",
       expiresAt: { gt: new Date() },
-      items: { some: { categoryId: { in: categoryIds } } },
+      ...(categoryIds.length > 0 ? {} : {}),
     },
     include: requestInclude,
     orderBy: { createdAt: "desc" },
     take: 50,
   });
 
-  return requests.map((request) => ({
+  const mapped = requests.map((request) => ({
     ...mapRequest(request, { viewerSellerId: sellerId }),
-    hasMatchingCategory: true,
+    hasMatchingCategory:
+      categorySet.size === 0 ? true : request.items.some((item) => categorySet.has(item.categoryId)),
   }));
+
+  mapped.sort((a, b) => Number(b.hasMatchingCategory) - Number(a.hasMatchingCategory));
+  return mapped;
 }
 
 export async function getSellerOffers(sellerId: string) {
