@@ -1,20 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { head } from "@vercel/blob";
+import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { getCustomerRequests, getSellerUserIdsForCategories } from "@/lib/db";
+import { getCustomerRequests, getSellerUserIdsForCategories, saveUserDeliveryDefaults } from "@/lib/db";
 import { notifyUsers } from "@/lib/notifications";
 import { publishToUsers } from "@/lib/realtime";
 import { REQUEST_DURATION_MS } from "@/lib/status";
 import {
   ATTACHMENT_LIMITS,
   MAX_AUDIO_FILES,
+  MAX_AUDIO_SECONDS,
+  MAX_TOTAL_IMAGES,
   MAX_VIDEO_FILES,
   MAX_VIDEO_SECONDS,
   type AttachmentKind,
 } from "@/lib/attachments";
+
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(process.cwd(), "data", "uploads");
+
+function isLocalStorageMode() {
+  if (process.env.UPLOAD_STORAGE === "local") return true;
+  if (process.env.UPLOAD_STORAGE === "blob") return false;
+  if (process.env.VERCEL) return false;
+  return !process.env.BLOB_READ_WRITE_TOKEN;
+}
 
 const attachmentInputSchema = z.object({
   pathname: z.string().min(1),
@@ -30,7 +44,7 @@ const itemSchema = z.object({
   partNumber: z.string().optional(),
   quantity: z.number().int().min(1).max(99).default(1),
   notes: z.string().optional(),
-  attachments: z.array(attachmentInputSchema).max(3).default([]),
+  attachments: z.array(attachmentInputSchema).max(MAX_TOTAL_IMAGES).default([]),
 });
 
 const createRequestSchema = z.object({
@@ -82,16 +96,49 @@ async function resolveAttachments(
         throw new AttachmentInputError(field, "مسیر فایل بارگذاری‌شده معتبر نیست");
       }
 
-      const metadata = await head(input.pathname).catch(() => null);
-      if (!metadata) {
-        throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
+      let mimeType = "";
+      let size = 0;
+      let url = "";
+
+      if (isLocalStorageMode()) {
+        const abs = path.join(UPLOAD_DIR, input.pathname);
+        const st = await stat(abs).catch(() => null);
+        if (!st || !st.isFile()) {
+          throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
+        }
+        size = st.size;
+        const ext = path.extname(input.pathname).toLowerCase();
+        mimeType = ext === ".png" ? "image/png"
+          : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg"
+          : ext === ".webp" ? "image/webp"
+          : ext === ".avif" ? "image/avif"
+          : ext === ".heic" ? "image/heic"
+          : ext === ".heif" ? "image/heif"
+          : ext === ".mp4" || ext === ".m4v" ? "video/mp4"
+          : ext === ".webm" ? (input.kind === "AUDIO" ? "audio/webm" : "video/webm")
+          : ext === ".mov" ? "video/quicktime"
+          : ext === ".mp3" ? "audio/mpeg"
+          : ext === ".ogg" ? (input.kind === "AUDIO" ? "audio/ogg" : "video/ogg")
+          : ext === ".wav" ? "audio/wav"
+          : ext === ".m4a" ? "audio/mp4"
+          : ext === ".aac" ? "audio/aac"
+          : "application/octet-stream";
+        url = `/api/attachments/local/${input.pathname}`;
+      } else {
+        const metadata = await head(input.pathname).catch(() => null);
+        if (!metadata) {
+          throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
+        }
+        mimeType = metadata.contentType;
+        size = metadata.size;
+        url = metadata.url;
       }
 
       const limit = ATTACHMENT_LIMITS[input.kind];
-      if (!(limit.types as readonly string[]).includes(metadata.contentType)) {
+      if (!(limit.types as readonly string[]).includes(mimeType)) {
         throw new AttachmentInputError(field, `فرمت ${limit.label} انتخاب‌شده مجاز نیست`);
       }
-      if (metadata.size > limit.max) {
+      if (size > limit.max) {
         throw new AttachmentInputError(field, `حجم ${limit.label} بیش از حد مجاز است`);
       }
 
@@ -100,12 +147,17 @@ async function resolveAttachments(
           throw new AttachmentInputError(field, `مدت ویدیو باید حداکثر ${MAX_VIDEO_SECONDS} ثانیه باشد`);
         }
       }
+      if (input.kind === "AUDIO") {
+        if (!input.durationSeconds || input.durationSeconds > MAX_AUDIO_SECONDS) {
+          throw new AttachmentInputError(field, `مدت پیام صوتی باید حداکثر ${MAX_AUDIO_SECONDS} ثانیه باشد`);
+        }
+      }
 
       return {
         ...input,
-        url: metadata.url,
-        mimeType: metadata.contentType,
-        size: metadata.size,
+        url,
+        mimeType,
+        size,
         durationSeconds: input.durationSeconds ?? null,
       };
     })
@@ -173,6 +225,11 @@ export async function POST(request: NextRequest) {
       throw new AttachmentInputError("attachments", "فقط یک ویدیو برای هر درخواست مجاز است");
     }
 
+    const imageCount = itemAttachments.reduce((sum, items) => sum + items.length, 0);
+    if (imageCount > MAX_TOTAL_IMAGES) {
+      throw new AttachmentInputError("attachments", `حداکثر ${MAX_TOTAL_IMAGES} تصویر برای هر درخواست مجاز است`);
+    }
+
     const expiresAt = new Date(Date.now() + REQUEST_DURATION_MS);
     const toCreate = (item: ResolvedAttachment) => ({
       kind: item.kind,
@@ -181,6 +238,11 @@ export async function POST(request: NextRequest) {
       mimeType: item.mimeType,
       size: item.size,
       durationSeconds: item.durationSeconds,
+    });
+
+    const toStored = <T extends { id: string; url: string }>(row: T) => ({
+      ...row,
+      url: row.url.startsWith("/api/attachments/local/") ? `/api/attachments/${row.id}` : row.url,
     });
 
     const created = await prisma.$transaction(async (tx) => {
@@ -213,11 +275,13 @@ export async function POST(request: NextRequest) {
 
       const attachmentRows = [
         ...requestAttachments.map((item) => ({
+          id: randomUUID(),
           ...toCreate(item),
           requestId: partRequest.id,
         })),
         ...data.items.flatMap((_, index) =>
           itemAttachments[index].map((item) => ({
+            id: randomUUID(),
             ...toCreate(item),
             requestId: partRequest.id,
             itemId: partRequest.items[index].id,
@@ -226,10 +290,17 @@ export async function POST(request: NextRequest) {
       ];
 
       if (attachmentRows.length > 0) {
-        await tx.attachment.createMany({ data: attachmentRows });
+        const storedRows = attachmentRows.map((row) => toStored(row));
+        await tx.attachment.createMany({ data: storedRows });
       }
 
       return partRequest;
+    });
+
+    await saveUserDeliveryDefaults(user.id, {
+      name: user.name,
+      phone: data.phone || user.phone || undefined,
+      city: data.city || user.city || undefined,
     });
 
     const sellerUserIds = await getSellerUserIdsForCategories(categoryIds);

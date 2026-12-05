@@ -11,17 +11,19 @@ export default function ImageUploader({
   onChange,
   onBusyChange,
   error,
+  max = MAX_ITEM_IMAGES,
 }: {
   userId: string;
   value: UploadedMedia[];
   onChange: (value: UploadedMedia[]) => void;
   onBusyChange?: (busy: boolean) => void;
   error?: string;
+  max?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const remaining = MAX_ITEM_IMAGES - value.length;
+  const remaining = Math.max(0, max - value.length);
   const limit = ATTACHMENT_LIMITS.IMAGE;
 
   async function handleFiles(files: FileList | null) {
@@ -30,7 +32,7 @@ export default function ImageUploader({
 
     const selected = Array.from(files);
     if (selected.length > remaining) {
-      setLocalError(`حداکثر ${MAX_ITEM_IMAGES} تصویر برای هر قطعه مجاز است`);
+      setLocalError(`حداکثر ${new Intl.NumberFormat("fa-IR").format(max)} تصویر مجاز است`);
       return;
     }
 
@@ -76,9 +78,9 @@ export default function ImageUploader({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="block text-xs text-muted-foreground">
-          تصاویر قطعه ({new Intl.NumberFormat("fa-IR").format(value.length)} از {new Intl.NumberFormat("fa-IR").format(MAX_ITEM_IMAGES)})
+          تصاویر قطعه ({new Intl.NumberFormat("fa-IR").format(value.length)} از {new Intl.NumberFormat("fa-IR").format(max)})
         </label>
-        <span className="text-[10px] text-muted">هر تصویر حداکثر ۶ مگابایت</span>
+        <span className="text-[10px] text-muted">حداکثر ۵ تصویر در کل درخواست</span>
       </div>
 
       <div className="flex flex-wrap gap-2">

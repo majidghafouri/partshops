@@ -409,3 +409,39 @@ export async function getRequestForAdmin(id: string) {
   if (!request) return null;
   return mapRequest(request);
 }
+
+export async function saveUserDeliveryDefaults(
+  userId: string,
+  data: { name?: string; phone?: string; city?: string }
+) {
+  const update: { name?: string; phone?: string | null; city?: string | null } = {};
+  if (data.name?.trim()) update.name = data.name.trim();
+  if (data.phone?.trim()) update.phone = data.phone.trim();
+  if (data.city?.trim()) update.city = data.city.trim();
+  if (Object.keys(update).length === 0) return;
+  await prisma.user.update({ where: { id: userId }, data: update }).catch(() => null);
+}
+
+export async function getUserDeliveryDefaults(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, phone: true, city: true },
+  });
+  if (!user) return null;
+  const last = await prisma.partRequest.findFirst({
+    where: { customerId: userId },
+    orderBy: { createdAt: "desc" },
+    select: { phone: true, city: true, address: true, carMake: true, carModel: true, carYear: true, plateNumber: true },
+  });
+  return {
+    name: user.name ?? "",
+    phone: user.phone ?? last?.phone ?? "",
+    city: user.city ?? last?.city ?? "",
+    address: last?.address ?? "",
+    carMake: last?.carMake ?? "",
+    carModel: last?.carModel ?? "",
+    carYear: last?.carYear ?? null,
+    plateNumber: last?.plateNumber ?? "",
+  };
+}
+

@@ -123,7 +123,7 @@ export default function VideoUploader({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="block text-xs text-muted-foreground">ویدیو کوتاه</label>
-        <span className="text-[10px] text-muted">حداکثر ۲۰ ثانیه و ۵۰ مگابایت</span>
+        <span className="text-[10px] text-muted">حداکثر ۳۰ ثانیه و ۵۰ مگابایت</span>
       </div>
 
       {value ? (

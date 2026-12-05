@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
+import { absoluteUrl } from "@/lib/url";
 
 interface GoogleTokenResponse {
   access_token?: string;
@@ -18,7 +19,7 @@ interface GoogleUserInfo {
 }
 
 function loginRedirectUrl(request: NextRequest, reason: string): string {
-  const url = new URL("/auth/login", request.url);
+  const url = new URL(absoluteUrl("/auth/login", request.url));
   url.searchParams.set("error", reason);
   return url.toString();
 }
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
 
   try {
     // exchange code for tokens
-    const redirectUri = new URL("/api/auth/google/callback", request.url).toString();
+    const redirectUri = absoluteUrl("/api/auth/google/callback", request.url);
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -120,7 +121,7 @@ export async function GET(request: NextRequest) {
 
     await createSession(user.id);
 
-    const res = NextResponse.redirect(new URL(parsedState.next || "/", request.url));
+    const res = NextResponse.redirect(absoluteUrl(parsedState.next || "/", request.url));
     res.cookies.delete("google_oauth_state");
     return res;
   } catch (error) {

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, PlusCircle } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
-import { getCategoryTree } from "@/lib/db";
+import { getCategoryTree, getUserDeliveryDefaults } from "@/lib/db";
 import RequestForm from "./RequestForm";
 
 export const metadata = {
@@ -33,7 +33,10 @@ export default async function NewRequestPage() {
     );
   }
 
-  const categories = await getCategoryTree();
+  const [categories, defaults] = await Promise.all([
+    getCategoryTree(),
+    getUserDeliveryDefaults(user.id),
+  ]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -44,7 +47,13 @@ export default async function NewRequestPage() {
         </p>
       </div>
       <Suspense>
-        <RequestForm userId={user.id} categories={categories} defaultCity={user.city} defaultPhone={user.phone} />
+        <RequestForm
+          userId={user.id}
+          categories={categories}
+          defaultCity={defaults?.city || user.city}
+          defaultPhone={defaults?.phone || user.phone}
+          defaults={defaults}
+        />
       </Suspense>
     </div>
   );

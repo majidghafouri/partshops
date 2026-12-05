@@ -21,6 +21,17 @@ interface ItemInput {
   images: UploadedMedia[];
 }
 
+export interface DeliveryDefaults {
+  name: string;
+  phone: string;
+  city: string;
+  address: string;
+  carMake: string;
+  carModel: string;
+  carYear: number | null;
+  plateNumber: string;
+}
+
 function makeItem(categoryId = ""): ItemInput {
   return {
     key: crypto.randomUUID(),
@@ -40,11 +51,13 @@ export default function RequestForm({
   categories,
   defaultCity,
   defaultPhone,
+  defaults,
 }: {
   userId: string;
   categories: Category[];
   defaultCity?: string | null;
   defaultPhone?: string | null;
+  defaults?: DeliveryDefaults | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,13 +74,13 @@ export default function RequestForm({
 
   const [items, setItems] = useState<ItemInput[]>([makeItem(initialCategoryId)]);
   const [form, setForm] = useState({
-    city: defaultCity ?? "",
-    address: "",
-    phone: defaultPhone ?? "",
-    carMake: "",
-    carModel: "",
-    carYear: "",
-    plateNumber: "",
+    city: defaultCity ?? defaults?.city ?? "",
+    address: defaults?.address ?? "",
+    phone: defaultPhone ?? defaults?.phone ?? "",
+    carMake: defaults?.carMake ?? "",
+    carModel: defaults?.carModel ?? "",
+    carYear: defaults?.carYear ? String(defaults.carYear) : "",
+    plateNumber: defaults?.plateNumber ?? "",
     notes: "",
   });
   const [attachments, setAttachments] = useState<{
@@ -106,6 +119,10 @@ export default function RequestForm({
     }
 
     const errors: Record<string, string> = {};
+    const totalImages = items.reduce((sum, item) => sum + item.images.length, 0);
+    if (totalImages > 5) {
+      errors.attachments = "حداکثر ۵ تصویر برای هر درخواست مجاز است";
+    }
     items.forEach((item, index) => {
       const prefix = `items.${index}`;
       if (!item.categoryId) errors[`${prefix}.categoryId`] = "دسته‌بندی را انتخاب کنید";
@@ -327,6 +344,7 @@ export default function RequestForm({
               onChange={(images) => updateItem(item.key, { images })}
               onBusyChange={setMediaBusy}
               error={fieldError(`items.${index}.attachments`)}
+              max={Math.max(0, 5 - (items.reduce((sum, it) => sum + it.images.length, 0) - item.images.length))}
             />
           </div>
         ))}
@@ -385,8 +403,9 @@ export default function RequestForm({
           <h2 className="font-bold text-sm">فایل‌های پیوست</h2>
         </div>
         <p className="text-xs text-muted">
-          می‌توانید یک پیام صوتی و یک ویدیو کوتاه (حداکثر ۲۰ ثانیه) برای توضیح بهتر قطعه پیوست کنید.
+          می‌توانید تا ۵ تصویر، یک پیام صوتی (حداکثر ۶۰ ثانیه) و یک ویدیو کوتاه (حداکثر ۳۰ ثانیه) برای توضیح بهتر قطعه پیوست کنید.
         </p>
+        {fieldError("attachments") && <p className="text-[11px] text-danger">{fieldError("attachments")}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <VoiceRecorder
             userId={userId}

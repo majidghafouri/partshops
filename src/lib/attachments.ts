@@ -18,10 +18,12 @@ export const ATTACHMENT_LIMITS = {
 
 export type AttachmentKind = keyof typeof ATTACHMENT_LIMITS;
 
-export const MAX_ITEM_IMAGES = 3;
+export const MAX_ITEM_IMAGES = 5;
+export const MAX_TOTAL_IMAGES = 5;
 export const MAX_AUDIO_FILES = 1;
 export const MAX_VIDEO_FILES = 1;
-export const MAX_VIDEO_SECONDS = 20;
+export const MAX_AUDIO_SECONDS = 60;
+export const MAX_VIDEO_SECONDS = 30;
 
 export function isAttachmentKind(value: unknown): value is AttachmentKind {
   return value === "IMAGE" || value === "AUDIO" || value === "VIDEO";
