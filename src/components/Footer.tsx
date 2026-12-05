@@ -56,6 +56,11 @@ export default function Footer() {
                   پنل فروشنده
                 </Link>
               </li>
+              <li>
+                <a href="/downloads/partshop.apk" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                  دانلود اپلیکیشن اندروید
+                </a>
+              </li>
             </ul>
           </div>
 

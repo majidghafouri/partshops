@@ -4,9 +4,11 @@ import {
   BadgeCheck,
   ClipboardList,
   Clock,
+  Download,
   PlusCircle,
   Send,
   ShieldCheck,
+  Smartphone,
   Store,
   Truck,
   Users,
@@ -104,7 +106,82 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 py-12">
+      <section className="max-w-7xl mx-auto px-4 py-10 md:py-14">
+        <div className="relative overflow-hidden rounded-3xl border border-primary/25 bg-[linear-gradient(135deg,rgba(249,115,22,0.16),rgba(24,24,27,0.96)_38%,rgba(59,130,246,0.12))] p-6 md:p-8">
+          <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl" />
+          <div className="absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-black/20 px-3 py-1.5 text-xs font-bold text-primary">
+                <Smartphone className="h-4 w-4" />
+                اپلیکیشن اندروید پارت شاپ
+              </span>
+              <h2 className="mt-4 text-2xl md:text-4xl font-black leading-tight">
+                درخواست قطعه، همیشه همراهت
+              </h2>
+              <p className="mt-3 max-w-xl text-sm md:text-base leading-7 text-muted-foreground">
+                نسخه اندروید پارت شاپ را مستقیم دانلود کنید؛ سریع‌تر درخواست ثبت کنید، پیشنهادها را ببینید و وضعیت سفارش را در هر لحظه پیگیری کنید.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href="/downloads/partshop.apk"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-[0_10px_30px_rgba(249,115,22,0.28)] hover:bg-primary-hover transition-colors"
+                >
+                  <Download className="h-5 w-5" />
+                  دانلود مستقیم اپلیکیشن
+                </a>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">Android</span>
+                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">نسخه ۱.۰.۱</span>
+                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">APK مستقیم</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mx-auto w-full max-w-[320px]">
+              <div className="relative mx-auto rounded-[2.2rem] border border-white/10 bg-zinc-950 p-3 shadow-2xl shadow-black/40">
+                <div className="absolute right-1/2 top-3 h-1.5 w-20 translate-x-1/2 rounded-full bg-white/15" />
+                <div className="rounded-[1.7rem] border border-white/5 bg-[linear-gradient(180deg,#1f2937_0%,#111827_35%,#09090b_100%)] p-4 pt-7">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-base font-black text-white">پ</div>
+                      <div>
+                        <p className="text-sm font-bold text-white">پارت شاپ</p>
+                        <p className="text-[10px] text-zinc-400">قطعه‌ی خودرو، سریع پیدا می‌شود</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-400">آنلاین</span>
+                  </div>
+
+                  <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <p className="text-[10px] text-zinc-400">درخواست فعال</p>
+                    <p className="mt-1 text-sm font-bold text-white">لنت ترمز جلو پژو ۲۰۶</p>
+                    <div className="mt-3 flex items-center justify-between text-[10px]">
+                      <span className="text-zinc-400">۳ پیشنهاد جدید</span>
+                      <span className="font-bold text-primary">مشاهده</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {["ثبت درخواست در چند ثانیه", "مقایسه پیشنهاد فروشندگان", "پیگیری وضعیت سفارش"].map((item) => (
+                      <div key={item} className="flex items-center gap-2 rounded-xl bg-black/25 px-3 py-2.5">
+                        <span className="h-2 w-2 rounded-full bg-primary" />
+                        <span className="text-[11px] text-zinc-200">{item}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 rounded-xl bg-primary py-2.5 text-center text-xs font-bold text-white">
+                    دریافت پیشنهاد قیمت
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 pb-12">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             { icon: ClipboardList, title: "ثبت درخواست", text: "قطعه و مشخصات خودرو را وارد کنید." },
