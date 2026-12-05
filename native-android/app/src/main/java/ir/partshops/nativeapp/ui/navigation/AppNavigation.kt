@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.partshops.nativeapp.notifications.PartshopFcmMessagingService
 import ir.partshops.nativeapp.notifications.PartshopNotifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -191,7 +192,8 @@ private fun MainFlow(user: UserDto, appViewModel: AppViewModel) {
     )
 
     LaunchedEffect(Unit) {
-        PartshopNotifier.ensureChannel(context)
+        PartshopNotifier.ensureChannels(context)
+        PartshopFcmMessagingService.ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -199,12 +201,19 @@ private fun MainFlow(user: UserDto, appViewModel: AppViewModel) {
 
     LaunchedEffect(Unit) {
         appViewModel.notificationEvents.collect { notification ->
+            val soundType = when (notification.type) {
+                "REQUEST_EXPIRED" -> PartshopNotifier.SoundType.EXPIRE
+                "OFFER_ACCEPTED", "OFFER_REJECTED", "REQUEST_SHIPPED", "REQUEST_DELIVERED", "REQUEST_CLOSED" ->
+                    PartshopNotifier.SoundType.UPDATE_ORDER
+                else -> PartshopNotifier.SoundType.NEW_ORDER
+            }
             PartshopNotifier.show(
                 context = context,
                 title = notification.title,
                 message = notification.message,
                 requestId = notification.requestId,
                 notificationId = notification.id.hashCode(),
+                soundType = soundType,
             )
         }
     }

@@ -1,5 +1,6 @@
 package ir.partshops.nativeapp.ui
 
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import ir.partshops.nativeapp.data.remote.isUnauthorized
 import ir.partshops.nativeapp.data.remote.userMessage
 import ir.partshops.nativeapp.data.repository.AuthRepository
 import ir.partshops.nativeapp.data.repository.PartshopRepository
+import ir.partshops.nativeapp.notifications.PartshopFcmTokenManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,9 +31,12 @@ sealed interface AuthState {
 }
 
 class AppViewModel(
+    application: android.app.Application,
     private val authRepository: AuthRepository,
     private val repository: PartshopRepository,
-) : ViewModel() {
+) : AndroidViewModel(application) {
+
+    private val applicationContext: android.content.Context = application.applicationContext
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state = _state.asStateFlow()
@@ -72,6 +77,7 @@ class AppViewModel(
                 val user = authRepository.currentUser()
                 _state.value = AuthState.LoggedIn(user)
                 startNotificationMonitor(reset = true)
+                ensureFcmTokenRegistered()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -196,10 +202,22 @@ class AppViewModel(
         _unreadCount.value = count.coerceAtLeast(0)
     }
 
+    fun ensureFcmTokenRegistered() {
+        viewModelScope.launch {
+            val token = PartshopFcmTokenManager.getSavedToken(applicationContext) ?: return@launch
+            try {
+                repository.registerFcmToken(token)
+            } catch (_: Exception) {
+                // Retry on next app start.
+            }
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             authRepository.logout()
             stopNotificationMonitor()
+            PartshopFcmTokenManager.clearToken(applicationContext)
             _unreadCount.value = 0
             _state.value = AuthState.LoggedOut
         }
@@ -217,6 +235,7 @@ class AppViewModel(
                 _otpDevCode.value = null
                 _state.value = AuthState.LoggedIn(fullUser)
                 startNotificationMonitor(reset = true)
+                ensureFcmTokenRegistered()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -232,7 +251,7 @@ class AppViewModel(
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                     as PartshopApplication
-                AppViewModel(app.container.authRepository, app.container.repository)
+                AppViewModel(app, app.container.authRepository, app.container.repository)
             }
         }
     }

@@ -7,6 +7,7 @@ import ir.partshops.nativeapp.data.remote.CreateRequestInput
 import ir.partshops.nativeapp.data.remote.CreateRequestResponse
 import ir.partshops.nativeapp.data.remote.ChangePasswordInput
 import ir.partshops.nativeapp.data.remote.DeliveryDefaultsDto
+import ir.partshops.nativeapp.data.remote.FcmTokenRequest
 import ir.partshops.nativeapp.data.remote.MarkNotificationsRequest
 import ir.partshops.nativeapp.data.remote.MarkNotificationsResponse
 import ir.partshops.nativeapp.data.remote.NotificationsResponse
@@ -85,6 +86,14 @@ class PartshopRepository(private val api: PartshopApi) {
         val response: MarkNotificationsResponse =
             api.markNotifications(MarkNotificationsRequest(all = true))
         response.unreadCount
+    }
+
+    suspend fun registerFcmToken(token: String): TextResponse = apiCall {
+        api.registerFcmToken(FcmTokenRequest(token))
+    }
+
+    suspend fun deleteFcmToken(): TextResponse = apiCall {
+        api.deleteFcmToken()
     }
 
     suspend fun updateProfile(name: String?, city: String?): TextResponse = apiCall {

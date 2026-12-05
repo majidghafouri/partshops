@@ -9,7 +9,7 @@ import ir.partshops.nativeapp.data.repository.PartshopRepository
 
 class AppContainer(context: Context) {
     private val cookieJar = PersistentCookieJar(context)
-    private val api = ApiClient.create(cookieJar)
+    val api = ApiClient.create(cookieJar)
 
     val authRepository = AuthRepository(api, cookieJar)
     val repository = PartshopRepository(api)

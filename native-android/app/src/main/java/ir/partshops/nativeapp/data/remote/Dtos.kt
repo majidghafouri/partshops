@@ -281,6 +281,11 @@ data class MarkNotificationsRequest(val id: String? = null, val all: Boolean? = 
 @Serializable
 data class MarkNotificationsResponse(val message: String? = null, val unreadCount: Int = 0)
 
+// ---------- FCM ----------
+
+@Serializable
+data class FcmTokenRequest(val token: String)
+
 // ---------- Seller ----------
 
 @Serializable

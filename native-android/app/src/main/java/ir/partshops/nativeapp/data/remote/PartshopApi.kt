@@ -3,6 +3,7 @@ package ir.partshops.nativeapp.data.remote
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
@@ -87,6 +88,12 @@ interface PartshopApi {
 
     @PATCH("api/seller/profile")
     suspend fun updateSellerProfile(@Body body: SellerProfileInput): TextResponse
+
+    @POST("api/notifications/fcm-token")
+    suspend fun registerFcmToken(@Body body: FcmTokenRequest): TextResponse
+
+    @DELETE("api/notifications/fcm-token")
+    suspend fun deleteFcmToken(): TextResponse
 
     @Multipart
     @POST("api/uploads")

@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "./prisma";
 import { publishToUser, publishToUsers } from "./realtime";
+import { sendFcmToToken } from "./fcm";
 import type { NotificationType } from "@/generated/prisma/enums";
 
 interface NotifyInput {
@@ -9,6 +10,21 @@ interface NotifyInput {
   title: string;
   message: string;
   requestId?: string | null;
+}
+
+function soundForType(type: NotificationType): string {
+  switch (type) {
+    case "REQUEST_EXPIRED":
+      return "expire";
+    case "OFFER_ACCEPTED":
+    case "OFFER_REJECTED":
+    case "REQUEST_SHIPPED":
+    case "REQUEST_DELIVERED":
+    case "REQUEST_CLOSED":
+      return "update_order";
+    default:
+      return "notification";
+  }
 }
 
 export async function notifyUser(input: NotifyInput) {
@@ -30,6 +46,22 @@ export async function notifyUser(input: NotifyInput) {
     payload: { notificationId: notification.id },
   });
 
+  const user = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: { fcmToken: true },
+  });
+  if (user?.fcmToken) {
+    await sendFcmToToken(user.fcmToken, {
+      type: input.type,
+      title: input.title,
+      body: input.message,
+      requestId: input.requestId ?? null,
+      notificationId: notification.id,
+      sound: soundForType(input.type),
+      clickAction: input.requestId ? `REQUEST_DETAIL_${input.requestId}` : undefined,
+    });
+  }
+
   return notification;
 }
 
@@ -45,6 +77,7 @@ export async function notifyUsers(inputs: NotifyInput[]) {
     })),
   });
 
+  const byUser = new Map<string, { fcmToken: string | null; notifications: typeof created }>();
   for (const notification of created) {
     publishToUser(notification.userId, {
       type: notification.type,
@@ -53,6 +86,31 @@ export async function notifyUsers(inputs: NotifyInput[]) {
       requestId: notification.requestId,
       payload: { notificationId: notification.id },
     });
+    let acc = byUser.get(notification.userId);
+    if (!acc) {
+      acc = { fcmToken: null, notifications: [] };
+      byUser.set(notification.userId, acc);
+    }
+    acc.notifications.push(notification);
+  }
+
+  for (const [userId, acc] of byUser) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fcmToken: true },
+    });
+    if (!user?.fcmToken) continue;
+    for (const notification of acc.notifications) {
+      await sendFcmToToken(user.fcmToken, {
+        type: notification.type,
+        title: notification.title,
+        body: notification.message,
+        requestId: notification.requestId ?? null,
+        notificationId: notification.id,
+        sound: soundForType(notification.type),
+        clickAction: notification.requestId ? `REQUEST_DETAIL_${notification.requestId}` : undefined,
+      });
+    }
   }
 
   return created;

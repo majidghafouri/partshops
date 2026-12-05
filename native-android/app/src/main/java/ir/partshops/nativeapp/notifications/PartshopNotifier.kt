@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,37 +17,76 @@ import ir.partshops.nativeapp.MainActivity
 import ir.partshops.nativeapp.R
 
 object PartshopNotifier {
-    const val CHANNEL_ID = "partshop_order_updates"
-    private const val CHANNEL_NAME = "به‌روزرسانی سفارش"
-    private const val CHANNEL_DESC = "اعلان تغییر وضعیت درخواست و پیشنهاد"
+    private const val SOUND_NEW_ORDER = "new_order"
+    private const val SOUND_EXPIRE = "expire"
+    private const val SOUND_UPDATE_ORDER = "update_order"
 
-    fun ensureChannel(context: Context) {
+    private const val CHANNEL_NEW_ORDER = "partshop_new_order"
+    private const val CHANNEL_EXPIRE = "partshop_expire"
+    private const val CHANNEL_UPDATE_ORDER = "partshop_update_order"
+
+    private const val CHANNEL_NEW_ORDER_NAME = " سفارش جدید"
+    private const val CHANNEL_EXPIRE_NAME = "منقضی شدن درخواست"
+    private const val CHANNEL_UPDATE_ORDER_NAME = "تغییر وضعیت سفارش"
+
+    private const val CHANNEL_DESC = "اعلان‌های برنامه"
+
+    enum class SoundType {
+        NEW_ORDER, EXPIRE, UPDATE_ORDER
+    }
+
+    private fun channelFor(soundType: SoundType): String = when (soundType) {
+        SoundType.NEW_ORDER -> CHANNEL_NEW_ORDER
+        SoundType.EXPIRE -> CHANNEL_EXPIRE
+        SoundType.UPDATE_ORDER -> CHANNEL_UPDATE_ORDER
+    }
+
+    private fun soundUriFor(context: Context, soundType: SoundType): Uri {
+        val resName = when (soundType) {
+            SoundType.NEW_ORDER -> "notification"
+            SoundType.EXPIRE -> "expire"
+            SoundType.UPDATE_ORDER -> "update_order"
+        }
+        return Uri.parse("android.resource://${context.packageName}/${context.resources.getIdentifier(resName, "raw", context.packageName)}")
+    }
+
+    private fun channelNameFor(soundType: SoundType): String = when (soundType) {
+        SoundType.NEW_ORDER -> CHANNEL_NEW_ORDER_NAME
+        SoundType.EXPIRE -> CHANNEL_EXPIRE_NAME
+        SoundType.UPDATE_ORDER -> CHANNEL_UPDATE_ORDER_NAME
+    }
+
+    fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        val soundUri = android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.notification}")
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        if (existing != null) {
-            // Recreate if sound was missing/default; channel sound is immutable otherwise.
-            if (existing.sound == null) {
-                manager.deleteNotificationChannel(CHANNEL_ID)
-            } else {
-                return
+        for (soundType in SoundType.values()) {
+            val id = channelFor(soundType)
+            val existing = manager.getNotificationChannel(id)
+            if (existing == null) {
+                manager.createNotificationChannel(
+                    NotificationChannel(id, channelNameFor(soundType), NotificationManager.IMPORTANCE_HIGH).apply {
+                        description = CHANNEL_DESC
+                        enableVibration(true)
+                        setSound(soundUriFor(context, soundType), attrs)
+                    },
+                )
             }
         }
-        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
-            description = CHANNEL_DESC
-            enableVibration(true)
-            setSound(soundUri, attrs)
-        }
-        manager.createNotificationChannel(channel)
     }
 
-    fun show(context: Context, title: String, message: String, requestId: String? = null, notificationId: Int? = null) {
-        ensureChannel(context)
+    fun show(
+        context: Context,
+        title: String,
+        message: String,
+        requestId: String? = null,
+        notificationId: Int? = null,
+        soundType: SoundType = SoundType.NEW_ORDER,
+    ) {
+        ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             if (!granted) return
@@ -55,6 +95,7 @@ object PartshopNotifier {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("requestId", requestId)
+            putExtra("soundType", soundType.name)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -62,9 +103,9 @@ object PartshopNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val soundUri = android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.notification}")
+        val soundUri = soundUriFor(context, soundType)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelFor(soundType))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(message)

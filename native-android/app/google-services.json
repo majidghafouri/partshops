@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "123456789",
+    "project_id": "partshops-native",
+    "firebase_url": "https://partshops-native-default-rtdb.firebaseio.com",
+    "storage_bucket": "partshops-native.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123456789:android:placeholder1234567890abcdef",
+        "android_client_info": {
+          "package_name": "ir.partshops.nativeapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaPlaceholderKeyDoNotUseInProduction"
+        }
+      ],
+      "services": {
+        "appinvite_service": {},
+        "ads": {}
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
