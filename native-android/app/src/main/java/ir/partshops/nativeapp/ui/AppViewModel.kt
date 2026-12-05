@@ -6,13 +6,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.partshops.nativeapp.PartshopApplication
+import ir.partshops.nativeapp.data.remote.NotificationDto
 import ir.partshops.nativeapp.data.remote.UserDto
 import ir.partshops.nativeapp.data.remote.isUnauthorized
 import ir.partshops.nativeapp.data.remote.userMessage
 import ir.partshops.nativeapp.data.repository.AuthRepository
 import ir.partshops.nativeapp.data.repository.PartshopRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -49,6 +54,13 @@ class AppViewModel(
     private val _unreadCount = MutableStateFlow(0)
     val unreadCount = _unreadCount.asStateFlow()
 
+    private val _notificationEvents = MutableSharedFlow<NotificationDto>(extraBufferCapacity = 8)
+    val notificationEvents = _notificationEvents.asSharedFlow()
+
+    private var monitorJob: Job? = null
+    private var seenNotificationIds: Set<String> = emptySet()
+    private var monitorInitialized = false
+
     init {
         bootstrap()
     }
@@ -59,7 +71,7 @@ class AppViewModel(
             try {
                 val user = authRepository.currentUser()
                 _state.value = AuthState.LoggedIn(user)
-                refreshUnread()
+                startNotificationMonitor(reset = true)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -134,9 +146,50 @@ class AppViewModel(
 
     fun refreshUnread() {
         viewModelScope.launch {
-            runCatching { repository.notifications().unreadCount }
-                .onSuccess { _unreadCount.value = it }
+            runCatching { repository.notifications() }
+                .onSuccess { response ->
+                    _unreadCount.value = response.unreadCount
+                    if (!monitorInitialized) {
+                        seenNotificationIds = response.notifications.map { it.id }.toSet()
+                        monitorInitialized = true
+                    }
+                }
         }
+    }
+
+    private fun startNotificationMonitor(reset: Boolean = false) {
+        if (reset) {
+            monitorInitialized = false
+            seenNotificationIds = emptySet()
+        }
+        monitorJob?.cancel()
+        monitorJob = viewModelScope.launch {
+            while (true) {
+                runCatching { repository.notifications() }
+                    .onSuccess { response ->
+                        _unreadCount.value = response.unreadCount
+                        val ids = response.notifications.map { it.id }.toSet()
+                        if (!monitorInitialized) {
+                            seenNotificationIds = ids
+                            monitorInitialized = true
+                        } else {
+                            val fresh = response.notifications.filter { it.id !in seenNotificationIds && !it.isRead }
+                            if (fresh.isNotEmpty()) {
+                                fresh.sortedBy { it.createdAt }.forEach { _notificationEvents.tryEmit(it) }
+                            }
+                            seenNotificationIds = ids
+                        }
+                    }
+                delay(15000)
+            }
+        }
+    }
+
+    private fun stopNotificationMonitor() {
+        monitorJob?.cancel()
+        monitorJob = null
+        monitorInitialized = false
+        seenNotificationIds = emptySet()
     }
 
     fun setUnreadCount(count: Int) {
@@ -146,6 +199,7 @@ class AppViewModel(
     fun logout() {
         viewModelScope.launch {
             authRepository.logout()
+            stopNotificationMonitor()
             _unreadCount.value = 0
             _state.value = AuthState.LoggedOut
         }
@@ -162,7 +216,7 @@ class AppViewModel(
                 _otpRequested.value = false
                 _otpDevCode.value = null
                 _state.value = AuthState.LoggedIn(fullUser)
-                refreshUnread()
+                startNotificationMonitor(reset = true)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

@@ -62,6 +62,21 @@ data class ChangePasswordInput(val currentPassword: String, val newPassword: Str
 @Serializable
 data class TextResponse(val message: String? = null, val status: String? = null)
 
+@Serializable
+data class DeliveryDefaultsDto(
+    val name: String? = null,
+    val phone: String? = null,
+    val city: String? = null,
+    val address: String? = null,
+    val carMake: String? = null,
+    val carModel: String? = null,
+    val carYear: Int? = null,
+    val plateNumber: String? = null,
+)
+
+@Serializable
+data class DeliveryDefaultsResponse(val defaults: DeliveryDefaultsDto? = null)
+
 // ---------- Categories ----------
 
 @Serializable
@@ -177,6 +192,13 @@ data class AttachmentInput(
 )
 
 @Serializable
+data class UploadResponse(
+    val pathname: String,
+    val url: String? = null,
+    val type: String? = null,
+)
+
+@Serializable
 data class CreateItemInput(
     val categoryId: String,
     val title: String,
@@ -203,7 +225,7 @@ data class CreateRequestInput(
 )
 
 @Serializable
-data class CreatedRequestRef(val id: String, val expiresAt: String)
+data class CreatedRequestRef(val id: String, val expiresAt: String? = null, val status: String? = null)
 
 @Serializable
 data class CreateRequestResponse(

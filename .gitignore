@@ -47,3 +47,7 @@ src/generated/prisma
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android signing (local only)
+native-android/keystore/
+native-android/signing.properties

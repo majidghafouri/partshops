@@ -1,9 +1,13 @@
 package ir.partshops.nativeapp.data.remote
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -38,6 +42,9 @@ interface PartshopApi {
 
     @GET("api/categories")
     suspend fun categories(@Query("flat") flat: Int = 0): CategoriesResponse
+
+    @GET("api/account/defaults")
+    suspend fun deliveryDefaults(): DeliveryDefaultsResponse
 
     @GET("api/requests")
     suspend fun customerRequests(): RequestsResponse
@@ -80,4 +87,11 @@ interface PartshopApi {
 
     @PATCH("api/seller/profile")
     suspend fun updateSellerProfile(@Body body: SellerProfileInput): TextResponse
+
+    @Multipart
+    @POST("api/uploads")
+    suspend fun uploadAttachment(
+        @Part("kind") kind: RequestBody,
+        @Part file: MultipartBody.Part,
+    ): UploadResponse
 }

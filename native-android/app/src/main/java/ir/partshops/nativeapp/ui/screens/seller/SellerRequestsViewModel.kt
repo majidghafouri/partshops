@@ -31,9 +31,9 @@ class SellerRequestsViewModel(
         load()
     }
 
-    fun load() {
+    fun load(silent: Boolean = false) {
         viewModelScope.launch {
-            _ui.update { it.copy(loading = it.requests.isEmpty(), error = null) }
+            if (!silent) _ui.update { it.copy(loading = it.requests.isEmpty(), error = null) }
             try {
                 val requests = repository.sellerRequests()
                 _ui.update { it.copy(loading = false, requests = requests, error = null) }

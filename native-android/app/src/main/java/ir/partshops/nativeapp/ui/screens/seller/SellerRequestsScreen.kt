@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.partshops.nativeapp.ui.components.EmptyBox
@@ -36,6 +37,11 @@ fun SellerRequestsScreen(
     viewModel: SellerRequestsViewModel = viewModel(factory = SellerRequestsViewModel.Factory),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.load(silent = true)
+        onPauseOrDispose { }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

@@ -6,6 +6,7 @@ import ir.partshops.nativeapp.data.remote.CategoryDto
 import ir.partshops.nativeapp.data.remote.CreateRequestInput
 import ir.partshops.nativeapp.data.remote.CreateRequestResponse
 import ir.partshops.nativeapp.data.remote.ChangePasswordInput
+import ir.partshops.nativeapp.data.remote.DeliveryDefaultsDto
 import ir.partshops.nativeapp.data.remote.MarkNotificationsRequest
 import ir.partshops.nativeapp.data.remote.MarkNotificationsResponse
 import ir.partshops.nativeapp.data.remote.NotificationsResponse
@@ -21,7 +22,13 @@ import ir.partshops.nativeapp.data.remote.SellerProfileInput
 import ir.partshops.nativeapp.data.remote.SellerProfileResponse
 import ir.partshops.nativeapp.data.remote.TextResponse
 import ir.partshops.nativeapp.data.remote.UpdateProfileInput
+import ir.partshops.nativeapp.data.remote.UploadResponse
 import ir.partshops.nativeapp.data.remote.apiCall
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 
 class PartshopRepository(private val api: PartshopApi) {
 
@@ -84,6 +91,21 @@ class PartshopRepository(private val api: PartshopApi) {
         api.updateProfile(UpdateProfileInput(name = name, city = city))
     }
 
+    suspend fun deliveryDefaults(): ir.partshops.nativeapp.ui.screens.newrequest.DeliveryDefaults {
+        val response = apiCall { api.deliveryDefaults() }
+        val d = response.defaults ?: DeliveryDefaultsDto()
+        return ir.partshops.nativeapp.ui.screens.newrequest.DeliveryDefaults(
+            name = d.name.orEmpty(),
+            phone = d.phone.orEmpty(),
+            city = d.city.orEmpty(),
+            address = d.address.orEmpty(),
+            carMake = d.carMake.orEmpty(),
+            carModel = d.carModel.orEmpty(),
+            carYear = d.carYear?.toString().orEmpty(),
+            plateNumber = d.plateNumber.orEmpty(),
+        )
+    }
+
     suspend fun changePassword(currentPassword: String, newPassword: String): TextResponse =
         apiCall {
             api.changePassword(ChangePasswordInput(currentPassword, newPassword))
@@ -104,5 +126,16 @@ class PartshopRepository(private val api: PartshopApi) {
 
     suspend fun updateSellerProfile(input: SellerProfileInput): TextResponse = apiCall {
         api.updateSellerProfile(input)
+    }
+
+    suspend fun uploadAttachment(
+        kind: String,
+        file: File,
+        mimeType: String,
+    ): UploadResponse = apiCall {
+        val body = file.asRequestBody(mimeType.toMediaTypeOrNull())
+        val part = MultipartBody.Part.createFormData("file", file.name, body)
+        val kindBody = kind.toRequestBody("text/plain".toMediaTypeOrNull())
+        api.uploadAttachment(kindBody, part)
     }
 }

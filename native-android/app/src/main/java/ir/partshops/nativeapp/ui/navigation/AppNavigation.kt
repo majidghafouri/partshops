@@ -26,15 +26,22 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.partshops.nativeapp.notifications.PartshopNotifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -177,6 +184,30 @@ private fun MainFlow(user: UserDto, appViewModel: AppViewModel) {
     val currentRoute = backStackEntry?.destination?.route
     val tabs = tabsFor(user.role)
     val showBottomBar = currentRoute != null && tabs.any { it.route == currentRoute }
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = {},
+    )
+
+    LaunchedEffect(Unit) {
+        PartshopNotifier.ensureChannel(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        appViewModel.notificationEvents.collect { notification ->
+            PartshopNotifier.show(
+                context = context,
+                title = notification.title,
+                message = notification.message,
+                requestId = notification.requestId,
+                notificationId = notification.id.hashCode(),
+            )
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -253,6 +284,7 @@ private fun MainFlow(user: UserDto, appViewModel: AppViewModel) {
                             popUpTo(Routes.NEW_REQUEST) { inclusive = true }
                         }
                     },
+                    onUnreadChanged = appViewModel::setUnreadCount,
                 )
             }
             composable(Routes.NOTIFICATIONS) {

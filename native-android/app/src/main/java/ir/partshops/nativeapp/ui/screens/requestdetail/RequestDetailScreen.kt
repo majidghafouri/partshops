@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.WindowInsets
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
@@ -42,9 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.partshops.nativeapp.data.remote.AttachmentDto
@@ -462,28 +467,34 @@ private fun ItemCard(item: RequestItemDto, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AttachmentRow(attachments: List<AttachmentDto>) {
+    val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         attachments.forEach { attachment ->
             Row(
                 modifier = Modifier
                     .background(PartshopSurfaceHover, MaterialTheme.shapes.small)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attachment.url))) } }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val label = when (attachment.kind) {
+                    "IMAGE" -> "مشاهده تصویر"
+                    "AUDIO" -> "پخش صدا"
+                    "VIDEO" -> "پخش ویدیو"
+                    else -> "مشاهده فایل"
+                }
                 Icon(
-                    Icons.Filled.AttachFile,
+                    imageVector = when (attachment.kind) {
+                        "AUDIO", "VIDEO" -> Icons.Filled.PlayArrow
+                        else -> Icons.Filled.AttachFile
+                    },
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = PartshopOrange,
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = when (attachment.kind) {
-                        "IMAGE" -> "تصویر"
-                        "AUDIO" -> "صدا"
-                        "VIDEO" -> "ویدیو"
-                        else -> "فایل"
-                    },
+                    text = label,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

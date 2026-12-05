@@ -1,5 +1,6 @@
 package ir.partshops.nativeapp.ui.screens.auth
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -283,6 +288,7 @@ private fun LoginScreen(appViewModel: AppViewModel, onRegister: () -> Unit) {
                             }
                         }
                     },
+                    leadingIcon = { GoogleLogo(modifier = Modifier.size(20.dp)) },
                 )
                 ErrorBanner(googleError)
             }
@@ -456,6 +462,56 @@ private fun ModeTab(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun GoogleLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.22f
+        drawArc(
+            color = Color(0xFF4285F4),
+            startAngle = -45f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke),
+        )
+        drawArc(
+            color = Color(0xFF34A853),
+            startAngle = 135f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke),
+        )
+        drawArc(
+            color = Color(0xFFFBBC05),
+            startAngle = 180f,
+            sweepAngle = 70f,
+            useCenter = false,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke),
+        )
+        drawArc(
+            color = Color(0xFFEA4335),
+            startAngle = 250f,
+            sweepAngle = 65f,
+            useCenter = false,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke),
+        )
+        drawRect(
+            color = Color(0xFF4285F4),
+            topLeft = Offset(w * 0.5f, h * 0.42f),
+            size = Size(w * 0.42f, stroke),
+        )
     }
 }
 
