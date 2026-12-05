@@ -303,7 +303,14 @@ export async function POST(request: NextRequest) {
       city: data.city || user.city || undefined,
     });
 
-    const sellerUserIds = await getSellerUserIdsForCategories(categoryIds);
+    let sellerUserIds = await getSellerUserIdsForCategories(categoryIds);
+    if (sellerUserIds.length === 0) {
+      const fallback = await prisma.sellerProfile.findMany({
+        where: { status: "APPROVED" },
+        select: { userId: true },
+      });
+      sellerUserIds = [...new Set(fallback.map((row) => row.userId))];
+    }
     const firstItem = created.items[0]?.title ?? "قطعه خودرو";
     const extra = created.items.length > 1 ? ` و ${created.items.length - 1} قطعه دیگر` : "";
 
