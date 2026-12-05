@@ -46,8 +46,19 @@ async function handleLocalUpload(request: NextRequest, userId: string) {
 
   const pathname = `requests/${userId}/${crypto.randomUUID()}-${safeName(file.name)}`;
   const abs = path.join(UPLOAD_DIR, pathname);
-  await mkdir(path.dirname(abs), { recursive: true });
-  await writeFile(abs, Buffer.from(await file.arrayBuffer()));
+  try {
+    await mkdir(path.dirname(abs), { recursive: true });
+    await writeFile(abs, Buffer.from(await file.arrayBuffer()));
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "EACCES" || code === "EPERM") {
+      return NextResponse.json(
+        { error: "دسترسی نوشتن فایل روی سرور وجود ندارد (تنظیم پوشه uploads).", field: "attachments" },
+        { status: 500 }
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({ type: "local", pathname, url: `/api/attachments/local/${pathname}` });
 }

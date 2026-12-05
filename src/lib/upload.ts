@@ -27,16 +27,33 @@ export async function uploadMedia({
   kind: AttachmentKind;
   onProgress?: (percentage: number) => void;
 }): Promise<UploadedMedia> {
-  // Self-hosted/VPS: local disk upload via multipart endpoint.
-  if (process.env.NEXT_PUBLIC_UPLOAD_STORAGE === "local") {
+  // Local disk upload via multipart endpoint (works on VPS and local dev).
+  if (process.env.NEXT_PUBLIC_UPLOAD_STORAGE !== "blob") {
     const form = new FormData();
     form.set("file", file);
     form.set("kind", kind);
-    const res = await fetch("/api/uploads", { method: "POST", body: form });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((json as { error?: string }).error || "Upload failed");
+
+    const json = await new Promise<{ pathname?: string; error?: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/uploads");
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.((event.loaded / event.total) * 100);
+      };
+      xhr.onload = () => {
+        try {
+          resolve(JSON.parse(xhr.responseText || "{}"));
+        } catch {
+          reject(new Error("پاسخ نامعتبر از سرور بارگذاری دریافت شد"));
+        }
+      };
+      xhr.onerror = () => reject(new Error("اتصال به سرور بارگذاری برقرار نشد؛ دوباره تلاش کنید"));
+      xhr.send(form);
+    });
+
+    if (!json.pathname) throw new Error(json.error || "بارگذاری فایل انجام نشد؛ دوباره تلاش کنید");
+    onProgress?.(100);
     return {
-      pathname: (json as { pathname: string }).pathname,
+      pathname: json.pathname,
       kind,
       previewUrl: URL.createObjectURL(file),
     };

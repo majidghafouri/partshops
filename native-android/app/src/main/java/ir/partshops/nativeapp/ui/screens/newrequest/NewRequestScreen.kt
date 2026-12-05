@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -339,14 +344,49 @@ fun NewRequestScreen(
                         }
 
                         if (photos.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            photos.forEachIndexed { i, p ->
-                                AttachmentChip(label = "عکس ${toPersianDigits((i + 1).toString())}") { photos.removeAt(i) }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                photos.forEachIndexed { i, p ->
+                                    Box(modifier = Modifier.size(72.dp)) {
+                                        AsyncImage(
+                                            model = android.net.Uri.fromFile(p.file),
+                                            contentDescription = "پیش‌نمایش عکس",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(PartshopSurfaceHover),
+                                        )
+                                        TextButton(
+                                            onClick = { photos.removeAt(i) },
+                                            modifier = Modifier.align(Alignment.TopStart),
+                                            contentPadding = PaddingValues(0.dp),
+                                        ) {
+                                            Text("×", color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
                             }
                         }
                         if (video != null) {
-                            Spacer(Modifier.height(6.dp))
-                            AttachmentChip(label = "ویدیو پیوست شد") { video = null }
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 96.dp, height = 64.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(PartshopSurfaceHover),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Filled.Videocam, contentDescription = null, tint = PartshopOrange)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("ویدیو آماده پیوست", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground)
+                                    Text("پیش از ثبت درخواست قابل حذف است", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { video = null }) { Text("حذف") }
+                            }
                         }
                     }
                 }

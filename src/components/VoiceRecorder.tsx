@@ -102,18 +102,18 @@ export default function VoiceRecorder({
         const extension = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
         const file = new File([blob], `voice-${crypto.randomUUID()}.${extension}`, { type: mimeType });
         const durationSeconds = Math.max(1, Math.min(MAX_SECONDS, secondsRef.current));
+        const localPreview = URL.createObjectURL(blob);
+        if (value) URL.revokeObjectURL(value.previewUrl);
+        onChange({ pathname: `local-${crypto.randomUUID()}`, kind: "AUDIO", durationSeconds, previewUrl: localPreview });
 
         setUploading(true);
         try {
           const uploaded = await uploadMedia({ userId, file, kind: "AUDIO" });
-          if (value) URL.revokeObjectURL(value.previewUrl);
-          onChange({ ...uploaded, durationSeconds });
+          onChange({ ...uploaded, durationSeconds, previewUrl: localPreview });
         } catch (uploadError) {
-          setLocalError(
-            uploadError instanceof Error && /[\u0600-\u06FF]/.test(uploadError.message)
-              ? uploadError.message
-              : "بارگذاری فایل صوتی انجام نشد؛ دوباره تلاش کنید"
-          );
+          URL.revokeObjectURL(localPreview);
+          onChange(null);
+          setLocalError(uploadError instanceof Error ? uploadError.message : "بارگذاری فایل صوتی انجام نشد؛ دوباره تلاش کنید");
         } finally {
           setUploading(false);
           onBusyChange?.(false);

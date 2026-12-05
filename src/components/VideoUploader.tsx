@@ -91,6 +91,8 @@ export default function VideoUploader({
     setUploading(true);
     onBusyChange?.(true);
     setProgress(0);
+    const localPreview = URL.createObjectURL(file);
+    onChange({ pathname: `local-${crypto.randomUUID()}`, kind: "VIDEO", durationSeconds: Math.max(1, Math.ceil(duration)), previewUrl: localPreview });
     try {
       const uploaded = await uploadMedia({
         userId,
@@ -99,13 +101,11 @@ export default function VideoUploader({
         onProgress: setProgress,
       });
       if (value) URL.revokeObjectURL(value.previewUrl);
-      onChange({ ...uploaded, durationSeconds: Math.max(1, Math.ceil(duration)) });
+      onChange({ ...uploaded, durationSeconds: Math.max(1, Math.ceil(duration)), previewUrl: localPreview });
     } catch (uploadError) {
-      setLocalError(
-        uploadError instanceof Error && /[\u0600-\u06FF]/.test(uploadError.message)
-          ? uploadError.message
-          : "بارگذاری ویدیو انجام نشد؛ دوباره تلاش کنید"
-      );
+      URL.revokeObjectURL(localPreview);
+      onChange(null);
+      setLocalError(uploadError instanceof Error ? uploadError.message : "بارگذاری ویدیو انجام نشد؛ دوباره تلاش کنید");
     } finally {
       setUploading(false);
       onBusyChange?.(false);

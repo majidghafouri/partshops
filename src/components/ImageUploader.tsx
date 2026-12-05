@@ -49,24 +49,32 @@ export default function ImageUploader({
 
     setUploading(true);
     onBusyChange?.(true);
-    const uploaded: UploadedMedia[] = [];
-    try {
-      for (const file of selected) {
-        uploaded.push(await uploadMedia({ userId, file, kind: "IMAGE" }));
+    const next = [...value];
+    for (const file of selected) {
+      const localPreview: UploadedMedia = {
+        pathname: `local-${crypto.randomUUID()}`,
+        kind: "IMAGE",
+        previewUrl: URL.createObjectURL(file),
+      };
+      next.push(localPreview);
+      onChange([...next]);
+      try {
+        const uploaded = await uploadMedia({ userId, file, kind: "IMAGE" });
+        const idx = next.findIndex((x) => x.pathname === localPreview.pathname);
+        if (idx >= 0) next[idx] = { ...uploaded, previewUrl: localPreview.previewUrl };
+        onChange([...next]);
+      } catch (uploadError) {
+        const idx = next.findIndex((x) => x.pathname === localPreview.pathname);
+        if (idx >= 0) next.splice(idx, 1);
+        onChange([...next]);
+        URL.revokeObjectURL(localPreview.previewUrl);
+        setLocalError(uploadError instanceof Error ? uploadError.message : "بارگذاری تصویر انجام نشد؛ دوباره تلاش کنید");
+        break;
       }
-      onChange([...value, ...uploaded]);
-    } catch (uploadError) {
-      onChange([...value, ...uploaded]);
-      setLocalError(
-        uploadError instanceof Error && /[\u0600-\u06FF]/.test(uploadError.message)
-          ? uploadError.message
-          : "بارگذاری تصویر انجام نشد؛ دوباره تلاش کنید"
-      );
-    } finally {
-      setUploading(false);
-      onBusyChange?.(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
+    setUploading(false);
+    onBusyChange?.(false);
+    if (inputRef.current) inputRef.current.value = "";
   }
 
   function remove(item: UploadedMedia) {
