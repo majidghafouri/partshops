@@ -110,7 +110,7 @@ export default async function HomePage() {
         <div className="relative overflow-hidden rounded-3xl border border-primary/25 bg-[linear-gradient(135deg,rgba(249,115,22,0.16),rgba(24,24,27,0.96)_38%,rgba(59,130,246,0.12))] p-6 md:p-8">
           <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl" />
           <div className="absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="relative grid items-center gap-6 lg:grid-cols-[1fr_1fr_1fr]">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-black/20 px-3 py-1.5 text-xs font-bold text-primary">
                 <Smartphone className="h-4 w-4" />
@@ -177,22 +177,22 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-6 md:p-8 shadow-2xl shadow-black/30 w-full max-w-[340px] mx-auto">
-            <p className="text-sm md:text-base font-bold text-white text-center">
-              اسکن کنید برای دانلود اپلیکیشن
-            </p>
-            <a href="/downloads/partshop.apk" className="block">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent("https://partshops.ir/downloads/partshop.apk")}`}
-                alt="QR Code دانلود"
-                className="w-48 h-48 md:w-64 md:h-64 rounded-xl bg-white shadow-xl"
-              />
-            </a>
-            <p className="text-[10px] md:text-sm text-zinc-400 text-center font-medium">
-              partshops.ir/downloads/partshop.apk
-            </p>
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 md:p-6 shadow-2xl shadow-black/30 w-full max-w-[340px] mx-auto">
+              <p className="text-xs md:text-sm font-bold text-white text-center">
+                اسکن کنید برای دانلود اپلیکیشن
+              </p>
+              <a href="/downloads/partshop.apk" className="block">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent("https://partshops.ir/downloads/partshop.apk")}`}
+                  alt="QR Code دانلود"
+                  className="w-40 h-40 md:w-64 md:h-64 rounded-xl bg-white shadow-xl"
+                />
+              </a>
+              <p className="text-[9px] md:text-sm text-zinc-400 text-center font-medium">
+                partshops.ir/downloads/partshop.apk
+              </p>
+            </div>
           </div>
         </div>
       </section>
