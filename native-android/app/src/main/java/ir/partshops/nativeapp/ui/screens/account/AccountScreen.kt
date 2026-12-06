@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.partshops.nativeapp.BuildConfig
 import ir.partshops.nativeapp.data.remote.UserDto
 import ir.partshops.nativeapp.ui.components.CardContainer
 import ir.partshops.nativeapp.ui.components.InfoRow
@@ -297,6 +298,25 @@ fun AccountScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("خروج از حساب", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+            item {
+                CardContainer {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "نسخه برنامه",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = BuildConfig.VERSION_NAME,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }

@@ -28,6 +28,15 @@ export default async function HomePage() {
   const sellerProfile =
     user?.role === "SELLER" && user.sellerProfileId ? await getSellerProfileByUserId(user.id) : null;
 
+  const appVersionRes = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || "https://partshops.ir"}/api/app-version`, {
+    cache: "no-store",
+  });
+  const appVersionJson = (await appVersionRes.json()) as { versionName?: string | null };
+  const appVersion = appVersionJson?.versionName ?? "1.0.0";
+
+  const toPersianDigits = (s: string) =>
+    s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]);
+
   return (
     <div>
       {user && <LiveRefresh />}
@@ -132,7 +141,7 @@ export default async function HomePage() {
                 </a>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">Android</span>
-                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">نسخه ۱.۰.۴</span>
+                  <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">نسخه {toPersianDigits(appVersion)}</span>
                   <span className="rounded-lg border border-border bg-black/20 px-2.5 py-1.5">APK مستقیم</span>
                 </div>
               </div>
