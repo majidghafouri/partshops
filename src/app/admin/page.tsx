@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import {
   ClipboardList,
   ShieldCheck,
@@ -63,14 +64,23 @@ export default async function AdminPage() {
           { label: "فروشندگان فعال", value: stats.sellers, icon: Store, color: "text-success" },
           { label: "در انتظار تایید", value: stats.pendingSellers, icon: UserCheck, color: "text-warning" },
           { label: "درخواست‌های باز", value: stats.openRequests, icon: ClipboardList, color: "text-primary" },
-          { label: "کل مشتریان", value: stats.customers, icon: Users, color: "text-accent" },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-border bg-surface p-4">
-            <stat.icon className={`w-5 h-5 ${stat.color}`} />
-            <p className="mt-3 text-2xl font-black">{new Intl.NumberFormat("fa-IR").format(stat.value)}</p>
-            <p className="text-[11px] text-muted mt-1">{stat.label}</p>
-          </div>
-        ))}
+          { label: "کل مشتریان", value: stats.customers, icon: Users, color: "text-accent", href: "/admin/customers" },
+        ].map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Link
+              key={stat.label}
+              href={stat.href ?? "/admin"}
+              className="block"
+            >
+              <div className="rounded-2xl border border-border bg-surface p-4">
+                <Icon className={`w-5 h-5 ${stat.color}`} />
+                <p className="mt-3 text-2xl font-black">{new Intl.NumberFormat("fa-IR").format(stat.value)}</p>
+                <p className="text-[11px] text-muted mt-1">{stat.label}</p>
+              </div>
+            </Link>
+          );
+        })}
       </div>
 
       <section className="rounded-2xl border border-border bg-surface p-5 mb-6">
@@ -125,7 +135,9 @@ export default async function AdminPage() {
               <div key={seller.id} className="rounded-xl border border-border bg-background/50 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold">{seller.shopName}</p>
+                    <Link href={`/admin/sellers/${seller.id}`} className="text-xs font-bold hover:text-primary transition-colors">
+                      {seller.shopName}
+                    </Link>
                     <p className="text-[10px] text-muted mt-0.5">{seller.user.name}</p>
                     <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${SELLER_STATUS_CLASSES[seller.status]}`}>
                       {SELLER_STATUS_LABELS[seller.status]}
@@ -161,6 +173,7 @@ export default async function AdminPage() {
                   <th className="py-2 px-2 font-medium">پیشنهاد</th>
                   <th className="py-2 px-2 font-medium">وضعیت</th>
                   <th className="py-2 px-2 font-medium">تاریخ</th>
+                  <th className="py-2 px-2 font-medium">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,6 +191,15 @@ export default async function AdminPage() {
                       </span>
                     </td>
                     <td className="py-2.5 px-2 text-[10px] text-muted">{formatDate(request.createdAt)}</td>
+                    <td className="py-2.5 px-2">
+                      <Link
+                        href={`/admin/requests/${request.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[9px] font-bold text-primary hover:bg-primary/20"
+                      >
+                        <ClipboardList className="w-3 h-3" />
+                        مشاهده
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

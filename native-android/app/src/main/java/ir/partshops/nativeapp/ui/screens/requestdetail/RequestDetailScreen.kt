@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +58,7 @@ import ir.partshops.nativeapp.data.remote.OfferDto
 import ir.partshops.nativeapp.data.remote.RequestDto
 import ir.partshops.nativeapp.data.remote.RequestItemDto
 import ir.partshops.nativeapp.data.remote.UserDto
+import ir.partshops.nativeapp.BuildConfig
 import ir.partshops.nativeapp.ui.components.CardContainer
 import ir.partshops.nativeapp.ui.components.EmptyBox
 import ir.partshops.nativeapp.ui.components.ErrorBox
@@ -82,6 +84,8 @@ import ir.partshops.nativeapp.ui.theme.PartshopMutedForeground
 import ir.partshops.nativeapp.ui.theme.PartshopOrange
 import ir.partshops.nativeapp.ui.theme.PartshopSurface
 import ir.partshops.nativeapp.ui.theme.PartshopSurfaceHover
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 
 @Composable
@@ -468,36 +472,82 @@ private fun ItemCard(item: RequestItemDto, modifier: Modifier = Modifier) {
 @Composable
 private fun AttachmentRow(attachments: List<AttachmentDto>) {
     val context = LocalContext.current
+    val baseUrl = BuildConfig.API_BASE_URL.removeSuffix("/")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         attachments.forEach { attachment ->
-            Row(
+            val fullUrl = "$baseUrl${attachment.url}"
+            Column(
                 modifier = Modifier
                     .background(PartshopSurfaceHover, MaterialTheme.shapes.small)
-                    .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attachment.url))) } }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val label = when (attachment.kind) {
-                    "IMAGE" -> "مشاهده تصویر"
-                    "AUDIO" -> "پخش صدا"
-                    "VIDEO" -> "پخش ویدیو"
-                    else -> "مشاهده فایل"
+                when (attachment.kind) {
+                    "IMAGE" -> {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(fullUrl)
+                                .build(),
+                            contentDescription = "تصویر پیوست",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(MaterialTheme.shapes.medium)
+                                .background(PartshopSurfaceHover),
+                        )
+                        Text(
+                            text = "تصویر",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    "AUDIO", "VIDEO" -> {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .background(PartshopOrange, MaterialTheme.shapes.large)
+                                .padding(4.dp),
+                            tint = androidx.compose.ui.graphics.Color.White,
+                        )
+                        Text(
+                            text = when (attachment.kind) {
+                                "AUDIO" -> "پخش صدا"
+                                "VIDEO" -> "پخش ویدیو"
+                                else -> "پخش فایل"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Box(modifier = Modifier.clickable {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    data = Uri.parse(fullUrl)
+                                    type = attachment.mimeType
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }
+                        })
+                    }
+                    else -> {
+                        Icon(
+                            imageVector = Icons.Filled.AttachFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = PartshopOrange,
+                        )
+                        Text(
+                            text = "فایل پیوست",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                Icon(
-                    imageVector = when (attachment.kind) {
-                        "AUDIO", "VIDEO" -> Icons.Filled.PlayArrow
-                        else -> Icons.Filled.AttachFile
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = PartshopOrange,
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
