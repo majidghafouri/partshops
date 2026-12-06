@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Refresh
@@ -84,8 +85,6 @@ import ir.partshops.nativeapp.ui.theme.PartshopMutedForeground
 import ir.partshops.nativeapp.ui.theme.PartshopOrange
 import ir.partshops.nativeapp.ui.theme.PartshopSurface
 import ir.partshops.nativeapp.ui.theme.PartshopSurfaceHover
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 
 @Composable
@@ -484,16 +483,14 @@ private fun AttachmentRow(attachments: List<AttachmentDto>) {
             ) {
                 when (attachment.kind) {
                     "IMAGE" -> {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(fullUrl)
-                                .build(),
-                            contentDescription = "تصویر پیوست",
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        Icon(
+                            imageVector = Icons.Filled.Image,
+                            contentDescription = null,
                             modifier = Modifier
-                                .size(72.dp)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(PartshopSurfaceHover),
+                                .size(40.dp)
+                                .background(PartshopOrange, MaterialTheme.shapes.large)
+                                .padding(4.dp),
+                            tint = androidx.compose.ui.graphics.Color.White,
                         )
                         Text(
                             text = "تصویر",
@@ -501,13 +498,23 @@ private fun AttachmentRow(attachments: List<AttachmentDto>) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
+                        Box(modifier = Modifier.clickable {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    data = Uri.parse(fullUrl)
+                                    type = attachment.mimeType
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }
+                        })
                     }
                     "AUDIO", "VIDEO" -> {
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(40.dp)
                                 .background(PartshopOrange, MaterialTheme.shapes.large)
                                 .padding(4.dp),
                             tint = androidx.compose.ui.graphics.Color.White,
