@@ -14,10 +14,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class RequestFilter {
+    ACTIVE, EXPIRED, COMPLETED, ALL
+}
+
 data class RequestsUiState(
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val requests: List<RequestDto> = emptyList(),
+    val filter: RequestFilter = RequestFilter.ACTIVE,
     val error: String? = null,
 )
 
@@ -25,6 +30,8 @@ class RequestsViewModel(private val repository: PartshopRepository) : ViewModel(
 
     private val _ui = MutableStateFlow(RequestsUiState())
     val ui = _ui.asStateFlow()
+
+    private var allRequests: List<RequestDto> = emptyList()
 
     fun load(refresh: Boolean = false) {
         viewModelScope.launch {
@@ -34,10 +41,12 @@ class RequestsViewModel(private val repository: PartshopRepository) : ViewModel(
             }
             try {
                 val requests = repository.customerRequests()
+                allRequests = requests
                 _ui.value = RequestsUiState(
                     loading = false,
                     refreshing = false,
-                    requests = requests,
+                    requests = filterRequests(requests, RequestFilter.ACTIVE),
+                    filter = RequestFilter.ACTIVE,
                     error = null,
                 )
             } catch (error: CancellationException) {
@@ -47,6 +56,23 @@ class RequestsViewModel(private val repository: PartshopRepository) : ViewModel(
                     it.copy(loading = false, refreshing = false, error = error.userMessage())
                 }
             }
+        }
+    }
+
+    fun setFilter(filter: RequestFilter) {
+        _ui.update { it.copy(filter = filter, requests = filterRequests(allRequests, filter)) }
+    }
+
+    fun refresh() {
+        load(refresh = true)
+    }
+
+    private fun filterRequests(requests: List<RequestDto>, filter: RequestFilter): List<RequestDto> {
+        return when (filter) {
+            RequestFilter.ACTIVE -> requests.filter { it.status == "OPEN" || it.status == "ACCEPTED" || it.status == "SHIPPED" }
+            RequestFilter.EXPIRED -> requests.filter { it.status == "EXPIRED" }
+            RequestFilter.COMPLETED -> requests.filter { it.status == "DELIVERED" || it.status == "CANCELLED" }
+            RequestFilter.ALL -> requests
         }
     }
 

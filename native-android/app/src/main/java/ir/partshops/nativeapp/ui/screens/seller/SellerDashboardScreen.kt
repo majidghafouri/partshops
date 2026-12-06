@@ -158,7 +158,8 @@ fun SellerDashboardScreen(
                     )
                 }
                 item { Spacer(Modifier.height(8.dp)) }
-                if (ui.acceptedRequests.isEmpty()) {
+                val activeRequests = ui.acceptedRequests.filter { it.status == "ACCEPTED" || it.status == "SHIPPED" }
+                if (activeRequests.isEmpty()) {
                     item {
                         EmptyBox(
                             title = "سفارش در جریانی ندارید",
@@ -172,7 +173,7 @@ fun SellerDashboardScreen(
                         )
                     }
                 } else {
-                    items(ui.acceptedRequests, key = { it.id }) { request ->
+                    items(activeRequests, key = { it.id }) { request ->
                         AcceptedRequestItem(
                             request = request,
                             busy = ui.busy,
@@ -184,17 +185,18 @@ fun SellerDashboardScreen(
                 }
 
                 item { Spacer(Modifier.height(18.dp)) }
-                item { SectionHeader(title = "پیشنهادهای اخیر") }
+                item { SectionHeader(title = "پیشنهادهای در انتظار پاسخ") }
                 item { Spacer(Modifier.height(8.dp)) }
-                if (ui.offers.isEmpty()) {
+                val pendingOffers = ui.offers.filter { it.status == "PENDING" }
+                if (pendingOffers.isEmpty()) {
                     item {
                         EmptyBox(
-                            title = "هنوز پیشنهادی ثبت نکرده‌اید",
+                            title = "هنوز پیشنهادی در انتظار پاسخ ندارید",
                             subtitle = "از بخش درخواست‌های جدید یک درخواست انتخاب کنید",
                         )
                     }
                 } else {
-                    items(ui.offers, key = { it.id }) { offer ->
+                    items(pendingOffers, key = { it.id }) { offer ->
                         SellerOfferItem(
                             offer = offer,
                             onOpen = { onOpenRequest(offer.request.id) },

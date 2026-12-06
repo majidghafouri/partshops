@@ -33,6 +33,17 @@ export interface FcmPayload {
   clickAction?: string;
 }
 
+const SOUND_CHANNEL_MAP: Record<string, string> = {
+  notification: "partshop_new_order",
+  expire: "partshop_expire",
+  update_order: "partshop_update_order",
+};
+
+function channelForSound(sound: string | undefined): string | undefined {
+  if (!sound) return undefined;
+  return SOUND_CHANNEL_MAP[sound];
+}
+
 export async function sendFcmToToken(
   token: string,
   payload: FcmPayload,
@@ -42,13 +53,17 @@ export async function sendFcmToToken(
     return { success: false, error: "FCM is not configured (set FIREBASE_* env vars)." };
   }
   try {
-    const androidConfig = {
-      priority: "high" as const,
+    const channelId = channelForSound(payload.sound);
+    const androidConfig: Record<string, unknown> = {
+      priority: "high",
       notification: {
         sound: payload.sound ?? "default",
-        clickAction: payload.clickAction ?? "FLUTTER_NOTIFICATION_CLICK",
+        clickAction: payload.clickAction ?? `REQUEST_DETAIL_${payload.requestId ?? ""}`,
       },
     };
+    if (channelId) {
+      (androidConfig.notification as Record<string, unknown>).channelId = channelId;
+    }
     const apnsConfig = {
       headers: { "apns-priority": "10" },
       payload: { aps: { sound: payload.sound ?? "default", badge: 1 } },
@@ -68,7 +83,8 @@ export async function sendFcmToToken(
       apns: apnsConfig,
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error?.message ?? "FCM send failed" };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "FCM send failed";
+    return { success: false, error: message };
   }
 }

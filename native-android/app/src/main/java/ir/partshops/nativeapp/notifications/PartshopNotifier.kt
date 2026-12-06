@@ -65,16 +65,15 @@ object PartshopNotifier {
             .build()
         for (soundType in SoundType.values()) {
             val id = channelFor(soundType)
-            val existing = manager.getNotificationChannel(id)
-            if (existing == null) {
-                manager.createNotificationChannel(
-                    NotificationChannel(id, channelNameFor(soundType), NotificationManager.IMPORTANCE_HIGH).apply {
-                        description = CHANNEL_DESC
-                        enableVibration(true)
-                        setSound(soundUriFor(context, soundType), attrs)
-                    },
-                )
-            }
+            // Always delete and recreate so the sound is guaranteed to match the channel.
+            manager.deleteNotificationChannel(id)
+            manager.createNotificationChannel(
+                NotificationChannel(id, channelNameFor(soundType), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = CHANNEL_DESC
+                    enableVibration(true)
+                    setSound(soundUriFor(context, soundType), attrs)
+                },
+            )
         }
     }
 
