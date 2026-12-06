@@ -174,23 +174,25 @@ export default async function HomePage() {
                   <div className="mt-4 rounded-xl bg-primary py-2.5 text-center text-xs font-bold text-white">
                     دریافت پیشنهاد قیمت
                   </div>
-
-                  <div className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3 shadow-lg shadow-black/30">
-                    <p className="text-[10px] text-zinc-400 text-center font-medium">
-                      اسکن کنید برای دانلود اپلیکیشن
-                    </p>
-                    <img
-                      src={`https://chart.googleapis.com/chart?chs=220x220&cht=qr&chl=${encodeURIComponent("https://partshops.ir/downloads/partshop.apk")}&choe=UTF-8`}
-                      alt="QR Code دانلود"
-                      className="w-20 h-20 rounded-lg bg-white p-1 border border-white/20 shadow-md"
-                    />
-                    <p className="text-[9px] text-zinc-500 text-center">
-                      partshops.ir/downloads/partshop.apk
-                    </p>
-                  </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-6 md:p-8 shadow-2xl shadow-black/30 w-full max-w-[340px] mx-auto">
+            <p className="text-sm md:text-base font-bold text-white text-center">
+              اسکن کنید برای دانلود اپلیکیشن
+            </p>
+            <a href="/downloads/partshop.apk" className="block">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent("https://partshops.ir/downloads/partshop.apk")}`}
+                alt="QR Code دانلود"
+                className="w-48 h-48 md:w-64 md:h-64 rounded-xl bg-white shadow-xl"
+              />
+            </a>
+            <p className="text-[10px] md:text-sm text-zinc-400 text-center font-medium">
+              partshops.ir/downloads/partshop.apk
+            </p>
           </div>
         </div>
       </section>
