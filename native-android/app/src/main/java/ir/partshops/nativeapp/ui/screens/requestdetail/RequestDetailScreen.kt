@@ -99,6 +99,16 @@ fun RequestDetailScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val request = ui.request
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val baseUrl = BuildConfig.API_BASE_URL.removeSuffix("/")
+    val openMedia = { attachment: AttachmentDto ->
+        val url = if (attachment.url.startsWith("http://") || attachment.url.startsWith("https://")) {
+            attachment.url
+        } else {
+            "$baseUrl${attachment.url}"
+        }
+        context.startActivity(MediaPlayerActivity.intent(context, url))
+    }
 
     LaunchedEffect(ui.message) {
         val message = ui.message
@@ -163,6 +173,7 @@ fun RequestDetailScreen(
                 onDeliver = viewModel::deliverRequest,
                 onShip = viewModel::shipRequest,
                 onSubmitOffer = viewModel::submitOffer,
+                onMediaClick = openMedia,
             )
         }
     }
@@ -179,6 +190,7 @@ private fun RequestDetailContent(
     onDeliver: () -> Unit,
     onShip: () -> Unit,
     onSubmitOffer: (Int, Int, Int?, String?) -> Unit,
+    onMediaClick: (AttachmentDto) -> Unit,
 ) {
     val isCustomer = user.role == "CUSTOMER"
     val isSeller = user.role == "SELLER"
@@ -249,7 +261,7 @@ private fun RequestDetailContent(
         item { Spacer(Modifier.height(8.dp)) }
 
         items(request.items, key = { it.id }) { item ->
-            ItemCard(item = item, modifier = Modifier.padding(bottom = 10.dp))
+            ItemCard(item = item, modifier = Modifier.padding(bottom = 10.dp), onMediaClick = onMediaClick)
         }
 
         item { Spacer(Modifier.height(6.dp)) }
@@ -281,7 +293,7 @@ private fun RequestDetailContent(
 
         if (request.attachments.isNotEmpty()) {
             item { Spacer(Modifier.height(12.dp)) }
-            item { AttachmentRow(request.attachments) }
+            item { AttachmentRow(request.attachments, onMediaClick) }
         }
 
         if (isCustomer) {
@@ -405,7 +417,11 @@ private fun RequestDetailContent(
 }
 
 @Composable
-private fun ItemCard(item: RequestItemDto, modifier: Modifier = Modifier) {
+private fun ItemCard(
+    item: RequestItemDto,
+    modifier: Modifier = Modifier,
+    onMediaClick: (AttachmentDto) -> Unit,
+) {
     CardContainer(modifier = modifier) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -462,19 +478,16 @@ private fun ItemCard(item: RequestItemDto, modifier: Modifier = Modifier) {
             }
             if (item.attachments.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                AttachmentRow(item.attachments)
+                AttachmentRow(item.attachments, onMediaClick)
             }
         }
     }
 }
 
 @Composable
-private fun AttachmentRow(attachments: List<AttachmentDto>) {
-    val context = LocalContext.current
-    val baseUrl = BuildConfig.API_BASE_URL.removeSuffix("/")
+private fun AttachmentRow(attachments: List<AttachmentDto>, onMediaClick: (AttachmentDto) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         attachments.forEach { attachment ->
-            val fullUrl = "$baseUrl${attachment.url}"
             Column(
                 modifier = Modifier
                     .background(PartshopSurfaceHover, MaterialTheme.shapes.small)
@@ -499,14 +512,7 @@ private fun AttachmentRow(attachments: List<AttachmentDto>) {
                             maxLines = 1,
                         )
                         Box(modifier = Modifier.clickable {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse(fullUrl)
-                                    type = attachment.mimeType
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            }
+                            onMediaClick(attachment)
                         })
                     }
                     "AUDIO", "VIDEO" -> {
@@ -530,14 +536,7 @@ private fun AttachmentRow(attachments: List<AttachmentDto>) {
                             maxLines = 1,
                         )
                         Box(modifier = Modifier.clickable {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse(fullUrl)
-                                    type = attachment.mimeType
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            }
+                            onMediaClick(attachment)
                         })
                     }
                     else -> {

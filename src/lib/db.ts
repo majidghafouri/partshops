@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "./prisma";
 import type { Prisma } from "@/generated/prisma/client";
+import type { RequestStatus } from "@/generated/prisma/enums";
 import type {
   AttachmentView,
   Category,
@@ -222,10 +223,20 @@ export function mapRequest(
   };
 }
 
-export async function getCustomerRequests(customerId: string) {
+export async function getCustomerRequests(customerId: string, status: "all" | "active" | "expired" | "completed" = "all") {
   await expireStaleRequests();
+  const statusFilter: { in: RequestStatus[] } | RequestStatus | undefined = status === "all"
+    ? undefined
+    : status === "active"
+      ? { in: ["OPEN", "ACCEPTED", "SHIPPED"] as RequestStatus[] }
+      : status === "expired"
+        ? "EXPIRED"
+        : { in: ["DELIVERED", "CANCELLED"] as RequestStatus[] };
   const requests = await prisma.partRequest.findMany({
-    where: { customerId },
+    where: {
+      customerId,
+      ...(statusFilter ? { status: statusFilter } : {}),
+    },
     include: requestInclude,
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -312,7 +323,13 @@ export async function getAvailableRequestsForSeller(sellerId: string) {
 export async function getSellerOffers(sellerId: string) {
   await expireStaleRequests();
   return prisma.offer.findMany({
-    where: { sellerId },
+    where: {
+      sellerId,
+      // Only surface offers on requests that are still awaiting a response.
+      // Offers on expired/cancelled requests are stale and must not appear
+      // as "waiting for response" (tapping them previously 404'd).
+      request: { status: "OPEN" },
+    },
     include: {
       request: {
         select: {

@@ -136,7 +136,7 @@ fun SellerDashboardScreen(
                         StatCard(
                             label = "پیشنهاد فعال",
                             value = formatNumber(
-                                ui.offers.count { it.status == "PENDING" },
+                                ui.offers.count { it.status == "PENDING" && it.request.status == "OPEN" },
                             ),
                             modifier = Modifier.weight(1f),
                         )
@@ -187,7 +187,7 @@ fun SellerDashboardScreen(
                 item { Spacer(Modifier.height(18.dp)) }
                 item { SectionHeader(title = "پیشنهادهای در انتظار پاسخ") }
                 item { Spacer(Modifier.height(8.dp)) }
-                val pendingOffers = ui.offers.filter { it.status == "PENDING" }
+                val pendingOffers = ui.offers.filter { it.status == "PENDING" && it.request.status == "OPEN" }
                 if (pendingOffers.isEmpty()) {
                     item {
                         EmptyBox(

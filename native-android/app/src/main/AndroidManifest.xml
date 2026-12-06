@@ -45,6 +45,11 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <activity
+            android:name=".ui.screens.requestdetail.MediaPlayerActivity"
+            android:theme="@style/Theme.Partshop"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -51,3 +51,6 @@ next-env.d.ts
 # android signing (local only)
 native-android/keystore/
 native-android/signing.properties
+
+# android build output
+native-android/app/build/
