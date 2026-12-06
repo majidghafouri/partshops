@@ -11,7 +11,7 @@ node_modules
 npm-debug.log*
 .DS_Store
 coverage
-native-android
+native-android/app/build/
 android
 ios
 tsconfig.tsbuildinfo
