@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
@@ -73,6 +74,7 @@ import ir.partshops.nativeapp.ui.components.LoadingBox
 import ir.partshops.nativeapp.ui.components.PartshopTextField
 import ir.partshops.nativeapp.ui.components.PrimaryButton
 import ir.partshops.nativeapp.ui.components.ScreenTitleBar
+import ir.partshops.nativeapp.ui.screens.requestdetail.MediaPlayerActivity
 import ir.partshops.nativeapp.ui.theme.PartshopBorder
 import ir.partshops.nativeapp.ui.theme.PartshopOrange
 import ir.partshops.nativeapp.ui.theme.PartshopSurface
@@ -339,6 +341,9 @@ fun NewRequestScreen(
                             }
                             if (audio != null && !isRecording) {
                                 Text("پیام صوتی آماده", style = MaterialTheme.typography.bodySmall, color = PartshopOrange)
+                                TextButton(onClick = {
+                                    audio?.let { openLocalMedia(context, it.file, "AUDIO") }
+                                }) { Text("پخش") }
                                 TextButton(onClick = { audio = null }) { Text("حذف") }
                             }
                         }
@@ -355,7 +360,8 @@ fun NewRequestScreen(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(PartshopSurfaceHover),
+                                                .background(PartshopSurfaceHover)
+                                                .clickable { openLocalMedia(context, p.file, "IMAGE") },
                                         )
                                         TextButton(
                                             onClick = { photos.removeAt(i) },
@@ -375,16 +381,22 @@ fun NewRequestScreen(
                                     modifier = Modifier
                                         .size(width = 96.dp, height = 64.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(PartshopSurfaceHover),
+                                        .background(PartshopSurfaceHover)
+                                        .clickable {
+                                            video?.let { openLocalMedia(context, it.file, "VIDEO") }
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Filled.Videocam, contentDescription = null, tint = PartshopOrange)
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = "پخش ویدیو", tint = PartshopOrange)
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("ویدیو آماده پیوست", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground)
-                                    Text("پیش از ثبت درخواست قابل حذف است", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("برای پیش‌نمایش لمس کنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                TextButton(onClick = {
+                                    video?.let { openLocalMedia(context, it.file, "VIDEO") }
+                                }) { Text("پخش") }
                                 TextButton(onClick = { video = null }) { Text("حذف") }
                             }
                         }
@@ -551,6 +563,12 @@ private fun validate(items: List<ItemFormState>, address: String, phone: String,
 
 private fun PickedFile.toPending(kind: String): PendingAttachment =
     PendingAttachment(kind = kind, file = file, mimeType = mimeType, durationSeconds = durationSeconds)
+
+private fun openLocalMedia(context: Context, file: File, kind: String) {
+    context.startActivity(
+        MediaPlayerActivity.intent(context, Uri.fromFile(file).toString(), kind),
+    )
+}
 
 private fun copyUriToCache(context: Context, uri: Uri, prefix: String): PickedFile? {
     return runCatching {

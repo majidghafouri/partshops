@@ -78,7 +78,7 @@ interface PartshopApi {
     suspend fun markNotifications(@Body body: MarkNotificationsRequest): MarkNotificationsResponse
 
     @GET("api/seller/requests")
-    suspend fun sellerRequests(): RequestsResponse
+    suspend fun sellerRequests(@Query("scope") scope: String? = null): RequestsResponse
 
     @GET("api/seller/offers")
     suspend fun sellerOffers(): SellerOffersResponse

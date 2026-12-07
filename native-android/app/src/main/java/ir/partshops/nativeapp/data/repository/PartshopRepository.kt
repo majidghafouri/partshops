@@ -96,8 +96,8 @@ class PartshopRepository(private val api: PartshopApi) {
         api.deleteFcmToken()
     }
 
-    suspend fun updateProfile(name: String?, city: String?): TextResponse = apiCall {
-        api.updateProfile(UpdateProfileInput(name = name, city = city))
+    suspend fun updateProfile(name: String?, city: String?, phone: String?): TextResponse = apiCall {
+        api.updateProfile(UpdateProfileInput(name = name, city = city, phone = phone))
     }
 
     suspend fun deliveryDefaults(): ir.partshops.nativeapp.ui.screens.newrequest.DeliveryDefaults {
@@ -120,8 +120,8 @@ class PartshopRepository(private val api: PartshopApi) {
             api.changePassword(ChangePasswordInput(currentPassword, newPassword))
         }
 
-    suspend fun sellerRequests(): List<RequestDto> = apiCall {
-        val response: RequestsResponse = api.sellerRequests()
+    suspend fun sellerRequests(all: Boolean = false): List<RequestDto> = apiCall {
+        val response: RequestsResponse = api.sellerRequests(if (all) "all" else null)
         response.requests
     }
 

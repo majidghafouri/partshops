@@ -320,6 +320,46 @@ export async function getAvailableRequestsForSeller(sellerId: string) {
   return mapped;
 }
 
+// Every request relevant to a seller across all statuses: requests that match
+// the seller's categories (open, expired, etc.) plus requests this seller ended
+// up accepting. Used by the seller's "all requests" menu with status tabs.
+export async function getSellerRequestsForSeller(sellerId: string) {
+  await expireStaleRequests();
+  const selectedCategoryIds = (
+    await prisma.sellerCategory.findMany({
+      where: { sellerId },
+      select: { categoryId: true },
+    })
+  ).map((row) => row.categoryId);
+
+  const categoryIds =
+    selectedCategoryIds.length > 0 ? await expandCategoryIds(selectedCategoryIds) : [];
+  const categorySet = new Set(categoryIds);
+
+  const requests = await prisma.partRequest.findMany({
+    where:
+      categoryIds.length > 0
+        ? {
+            OR: [
+              { items: { some: { categoryId: { in: categoryIds } } } },
+              { acceptedSellerId: sellerId },
+            ],
+          }
+        : { acceptedSellerId: sellerId },
+    include: requestInclude,
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+
+  return requests.map((request) => ({
+    ...mapRequest(request, { viewerSellerId: sellerId }),
+    hasMatchingCategory:
+      categorySet.size === 0
+        ? true
+        : request.items.some((item) => categorySet.has(item.categoryId)),
+  }));
+}
+
 export async function getSellerOffers(sellerId: string) {
   await expireStaleRequests();
   return prisma.offer.findMany({

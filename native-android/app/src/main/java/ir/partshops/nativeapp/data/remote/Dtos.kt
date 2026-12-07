@@ -54,7 +54,11 @@ data class OtpVerifyRequest(val email: String, val code: String)
 data class GoogleNativeRequest(val idToken: String)
 
 @Serializable
-data class UpdateProfileInput(val name: String? = null, val city: String? = null)
+data class UpdateProfileInput(
+    val name: String? = null,
+    val city: String? = null,
+    val phone: String? = null,
+)
 
 @Serializable
 data class ChangePasswordInput(val currentPassword: String, val newPassword: String)

@@ -107,7 +107,7 @@ fun RequestDetailScreen(
         } else {
             "$baseUrl${attachment.url}"
         }
-        context.startActivity(MediaPlayerActivity.intent(context, url))
+        context.startActivity(MediaPlayerActivity.intent(context, url, attachment.kind))
     }
 
     LaunchedEffect(ui.message) {
@@ -491,6 +491,7 @@ private fun AttachmentRow(attachments: List<AttachmentDto>, onMediaClick: (Attac
             Column(
                 modifier = Modifier
                     .background(PartshopSurfaceHover, MaterialTheme.shapes.small)
+                    .clickable { onMediaClick(attachment) }
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -511,9 +512,6 @@ private fun AttachmentRow(attachments: List<AttachmentDto>, onMediaClick: (Attac
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
-                        Box(modifier = Modifier.clickable {
-                            onMediaClick(attachment)
-                        })
                     }
                     "AUDIO", "VIDEO" -> {
                         Icon(
@@ -535,9 +533,6 @@ private fun AttachmentRow(attachments: List<AttachmentDto>, onMediaClick: (Attac
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
-                        Box(modifier = Modifier.clickable {
-                            onMediaClick(attachment)
-                        })
                     }
                     else -> {
                         Icon(

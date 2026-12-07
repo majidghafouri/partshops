@@ -7,11 +7,12 @@ import { Loader2, Save, Lock, User, MapPin, CheckCircle2 } from "lucide-react";
 export default function AccountSettingsClient({
   initial,
 }: {
-  initial: { name: string; city: string; role: string };
+  initial: { name: string; city: string; phone: string; role: string };
 }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name);
   const [city, setCity] = useState(initial.city);
+  const [phone, setPhone] = useState(initial.phone);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
@@ -30,12 +31,16 @@ export default function AccountSettingsClient({
     e.preventDefault();
     setProfileMsg(null);
     setProfileErr(null);
+    if (phone && !/^09\d{9}$/.test(phone)) {
+      setProfileErr("شماره موبایل باید با ۰۹ شروع شده و ۱۱ رقم باشد");
+      return;
+    }
     setSavingProfile(true);
     try {
       const res = await fetch("/api/account/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, city }),
+        body: JSON.stringify({ name, city, phone }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -109,6 +114,17 @@ export default function AccountSettingsClient({
           <div className="sm:col-span-2">
             <label className="block text-xs text-muted-foreground mb-1.5">نام و نام خانوادگی</label>
             <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs text-muted-foreground mb-1.5">شماره موبایل</label>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
+              inputMode="numeric"
+              placeholder="09100000000"
+              dir="ltr"
+              className={inputClass}
+            />
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs text-muted-foreground mb-1.5">شهر</label>

@@ -14,9 +14,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class SellerRequestFilter {
+    ACTIVE, EXPIRED, COMPLETED, ALL
+}
+
 data class SellerRequestsUiState(
     val loading: Boolean = true,
     val requests: List<RequestDto> = emptyList(),
+    val filter: SellerRequestFilter = SellerRequestFilter.ACTIVE,
     val error: String? = null,
 )
 
@@ -27,6 +32,8 @@ class SellerRequestsViewModel(
     private val _ui = MutableStateFlow(SellerRequestsUiState())
     val ui = _ui.asStateFlow()
 
+    private var allRequests: List<RequestDto> = emptyList()
+
     init {
         load()
     }
@@ -35,8 +42,17 @@ class SellerRequestsViewModel(
         viewModelScope.launch {
             if (!silent) _ui.update { it.copy(loading = it.requests.isEmpty(), error = null) }
             try {
-                val requests = repository.sellerRequests()
-                _ui.update { it.copy(loading = false, requests = requests, error = null) }
+                val requests = repository.sellerRequests(all = true)
+                allRequests = requests
+                val currentFilter = _ui.value.filter
+                _ui.update {
+                    it.copy(
+                        loading = false,
+                        requests = filterRequests(requests, currentFilter),
+                        filter = currentFilter,
+                        error = null,
+                    )
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -48,6 +64,24 @@ class SellerRequestsViewModel(
                 }
             }
         }
+    }
+
+    fun setFilter(filter: SellerRequestFilter) {
+        _ui.update { it.copy(filter = filter, requests = filterRequests(allRequests, filter)) }
+    }
+
+    private fun filterRequests(
+        requests: List<RequestDto>,
+        filter: SellerRequestFilter,
+    ): List<RequestDto> = when (filter) {
+        SellerRequestFilter.ACTIVE -> requests.filter {
+            it.status == "OPEN" || it.status == "ACCEPTED" || it.status == "SHIPPED"
+        }
+        SellerRequestFilter.EXPIRED -> requests.filter { it.status == "EXPIRED" }
+        SellerRequestFilter.COMPLETED -> requests.filter {
+            it.status == "DELIVERED" || it.status == "CANCELLED"
+        }
+        SellerRequestFilter.ALL -> requests
     }
 
     companion object {

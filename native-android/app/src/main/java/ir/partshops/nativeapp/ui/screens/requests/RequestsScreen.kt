@@ -23,8 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +48,6 @@ fun RequestsScreen(
     viewModel: RequestsViewModel = viewModel(factory = RequestsViewModel.Factory),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    class FilterHolder(var filter: RequestFilter)
-    val filterHolder = remember { FilterHolder(RequestFilter.ACTIVE) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.load(refresh = true)
@@ -90,28 +86,24 @@ fun RequestsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     filterChip(
-                        label = "فعال",
                         filter = RequestFilter.ACTIVE,
-                        selected = filterHolder.filter == RequestFilter.ACTIVE,
-                        onClick = { filterHolder.filter = RequestFilter.ACTIVE; viewModel.setFilter(RequestFilter.ACTIVE) },
+                        selected = ui.filter == RequestFilter.ACTIVE,
+                        onClick = { viewModel.setFilter(RequestFilter.ACTIVE) },
                     )
                     filterChip(
-                        label = "منقضی شده",
                         filter = RequestFilter.EXPIRED,
-                        selected = filterHolder.filter == RequestFilter.EXPIRED,
-                        onClick = { filterHolder.filter = RequestFilter.EXPIRED; viewModel.setFilter(RequestFilter.EXPIRED) },
+                        selected = ui.filter == RequestFilter.EXPIRED,
+                        onClick = { viewModel.setFilter(RequestFilter.EXPIRED) },
                     )
                     filterChip(
-                        label = "انجام شده",
                         filter = RequestFilter.COMPLETED,
-                        selected = filterHolder.filter == RequestFilter.COMPLETED,
-                        onClick = { filterHolder.filter = RequestFilter.COMPLETED; viewModel.setFilter(RequestFilter.COMPLETED) },
+                        selected = ui.filter == RequestFilter.COMPLETED,
+                        onClick = { viewModel.setFilter(RequestFilter.COMPLETED) },
                     )
                     filterChip(
-                        label = "تمام",
                         filter = RequestFilter.ALL,
-                        selected = filterHolder.filter == RequestFilter.ALL,
-                        onClick = { filterHolder.filter = RequestFilter.ALL; viewModel.setFilter(RequestFilter.ALL) },
+                        selected = ui.filter == RequestFilter.ALL,
+                        onClick = { viewModel.setFilter(RequestFilter.ALL) },
                     )
                 }
             }
@@ -124,13 +116,13 @@ fun RequestsScreen(
                 }
                 ui.requests.isEmpty() -> item {
                     EmptyBox(
-                        title = when (filterHolder.filter) {
+                        title = when (ui.filter) {
                             RequestFilter.ACTIVE -> "درخواست فعالی ندارید"
                             RequestFilter.EXPIRED -> "درخواست منقضی‌ای ندارید"
                             RequestFilter.COMPLETED -> "درخواست انجام‌شده‌ای ندارید"
                             RequestFilter.ALL -> "درخواستی ثبت نشده است"
                         },
-                        subtitle = when (filterHolder.filter) {
+                        subtitle = when (ui.filter) {
                             RequestFilter.ACTIVE -> "درخواست‌های در انتظار پاسخ یا در حال پردازش اینجا نمایش داده می‌شوند."
                             RequestFilter.EXPIRED -> "درخواست‌های منقضی شده اینجا نمایش داده می‌شوند."
                             RequestFilter.COMPLETED -> "درخواست‌های تحویل شده یا لغو شده اینجا نمایش داده می‌شوند."
@@ -161,7 +153,6 @@ fun RequestsScreen(
 
 @Composable
 private fun filterChip(
-    label: String,
     filter: RequestFilter,
     selected: Boolean,
     onClick: () -> Unit,
@@ -170,7 +161,7 @@ private fun filterChip(
         RequestFilter.ACTIVE -> "فعال"
         RequestFilter.EXPIRED -> "منقضی شده"
         RequestFilter.COMPLETED -> "انجام شده"
-        RequestFilter.ALL -> "تمام"
+        RequestFilter.ALL -> "همه"
     }
     Row(
         modifier = Modifier

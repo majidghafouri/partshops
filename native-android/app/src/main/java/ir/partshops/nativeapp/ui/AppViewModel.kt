@@ -15,6 +15,7 @@ import ir.partshops.nativeapp.data.repository.AuthRepository
 import ir.partshops.nativeapp.data.repository.PartshopRepository
 import ir.partshops.nativeapp.notifications.PartshopFcmTokenManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface AuthState {
     data object Loading : AuthState
@@ -204,7 +206,13 @@ class AppViewModel(
 
     fun ensureFcmTokenRegistered() {
         viewModelScope.launch {
-            val token = PartshopFcmTokenManager.getSavedToken(applicationContext) ?: return@launch
+            // Prefer the cached token, but fall back to asking Firebase directly
+            // so a fresh login always (re)attaches this device token to the user
+            // who is currently signed in.
+            val token = PartshopFcmTokenManager.getSavedToken(applicationContext)
+                ?: fetchCurrentFcmToken()
+            if (token.isNullOrBlank()) return@launch
+            PartshopFcmTokenManager.saveToken(applicationContext, token)
             try {
                 repository.registerFcmToken(token)
             } catch (_: Exception) {
@@ -213,11 +221,22 @@ class AppViewModel(
         }
     }
 
+    private suspend fun fetchCurrentFcmToken(): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            com.google.android.gms.tasks.Tasks.await(
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token,
+            )
+        }.getOrNull()
+    }
+
     fun logout() {
         viewModelScope.launch {
+            // Detach this device's token from the current account before ending
+            // the session. The token stays cached locally (it belongs to the
+            // device) and will be re-attached to whoever logs in next.
+            runCatching { repository.deleteFcmToken() }
             authRepository.logout()
             stopNotificationMonitor()
-            PartshopFcmTokenManager.clearToken(applicationContext)
             _unreadCount.value = 0
             _state.value = AuthState.LoggedOut
         }

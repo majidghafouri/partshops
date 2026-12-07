@@ -29,7 +29,7 @@ export default async function AccountSettingsPage() {
         <p className="text-sm text-muted mt-1">اطلاعات شخصی و رمز عبور خود را مدیریت کنید.</p>
       </div>
       <AccountSettingsClient
-        initial={{ name: user.name, city: user.city ?? "", role: user.role }}
+        initial={{ name: user.name, city: user.city ?? "", phone: user.phone ?? "", role: user.role }}
       />
     </div>
   );

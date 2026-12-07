@@ -57,6 +57,8 @@ import ir.partshops.nativeapp.ui.sellerStatusLabel
 import ir.partshops.nativeapp.ui.theme.PartshopOrange
 import ir.partshops.nativeapp.ui.theme.PartshopSurfaceHover
 
+private val phoneRegex = Regex("^09\\d{9}$")
+
 @Composable
 fun AccountScreen(
     user: UserDto,
@@ -72,6 +74,8 @@ fun AccountScreen(
 
     var name by remember(user.id) { mutableStateOf(user.name) }
     var city by remember(user.id) { mutableStateOf(user.city ?: "") }
+    var phone by remember(user.id) { mutableStateOf(user.phone ?: "") }
+    val phoneValid = phone.isBlank() || phoneRegex.matches(phone)
 
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -79,9 +83,10 @@ fun AccountScreen(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
 
-    LaunchedEffect(user.name, user.city) {
+    LaunchedEffect(user.name, user.city, user.phone) {
         name = user.name
         city = user.city ?: ""
+        phone = user.phone ?: ""
     }
     LaunchedEffect(ui.message) {
         val message = ui.message
@@ -221,12 +226,25 @@ fun AccountScreen(
                             onValueChange = { city = it },
                             label = "شهر",
                         )
+                        Spacer(Modifier.height(10.dp))
+                        PartshopTextField(
+                            value = phone,
+                            onValueChange = { phone = it.filter { c -> c.isDigit() }.take(11) },
+                            label = "شماره موبایل",
+                            keyboardType = KeyboardType.Phone,
+                            isError = !phoneValid,
+                            supportingText = if (!phoneValid) {
+                                "شماره موبایل باید با ۰۹ شروع شده و ۱۱ رقم باشد"
+                            } else {
+                                null
+                            },
+                        )
                         Spacer(Modifier.height(12.dp))
                         PrimaryButton(
                             text = "ذخیره اطلاعات",
                             loading = ui.busy,
-                            enabled = name.trim().length >= 2,
-                            onClick = { viewModel.updateProfile(name, city, onProfileUpdated) },
+                            enabled = name.trim().length >= 2 && phoneValid,
+                            onClick = { viewModel.updateProfile(name, city, phone, onProfileUpdated) },
                         )
                     }
                 }

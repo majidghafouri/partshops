@@ -248,7 +248,6 @@ private fun MainFlow(user: UserDto, appViewModel: AppViewModel) {
                                     Icon(tab.icon, contentDescription = tab.label)
                                 }
                             },
-                            label = { Text(tab.label) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = PartshopOrange,
                                 selectedTextColor = PartshopOrange,

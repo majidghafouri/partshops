@@ -42,11 +42,12 @@ class RequestsViewModel(private val repository: PartshopRepository) : ViewModel(
             try {
                 val requests = repository.customerRequests()
                 allRequests = requests
+                val currentFilter = _ui.value.filter
                 _ui.value = RequestsUiState(
                     loading = false,
                     refreshing = false,
-                    requests = filterRequests(requests, RequestFilter.ACTIVE),
-                    filter = RequestFilter.ACTIVE,
+                    requests = filterRequests(requests, currentFilter),
+                    filter = currentFilter,
                     error = null,
                 )
             } catch (error: CancellationException) {

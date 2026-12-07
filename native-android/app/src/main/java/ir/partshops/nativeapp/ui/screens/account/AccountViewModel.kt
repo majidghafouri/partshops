@@ -26,12 +26,16 @@ class AccountViewModel(
     private val _ui = MutableStateFlow(AccountUiState())
     val ui = _ui.asStateFlow()
 
-    fun updateProfile(name: String, city: String?, onUpdated: () -> Unit) {
+    fun updateProfile(name: String, city: String?, phone: String?, onUpdated: () -> Unit) {
         if (_ui.value.busy) return
         viewModelScope.launch {
             _ui.update { it.copy(busy = true, message = null, error = null) }
             try {
-                repository.updateProfile(name.trim().ifBlank { null }, city?.trim()?.ifBlank { null })
+                repository.updateProfile(
+                    name.trim().ifBlank { null },
+                    city?.trim()?.ifBlank { null },
+                    phone?.trim()?.ifBlank { null },
+                )
                 _ui.update { it.copy(busy = false, message = "اطلاعات حساب ذخیره شد") }
                 onUpdated()
             } catch (error: CancellationException) {

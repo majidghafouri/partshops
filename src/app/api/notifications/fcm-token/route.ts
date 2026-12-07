@@ -19,10 +19,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "درخواست نامعتبر" }, { status: 400 });
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { fcmToken: parsed.data.token },
-  });
+  const token = parsed.data.token;
+
+  // A device FCM token is unique to the physical device, not to an account.
+  // When a different user logs in on the same phone we must detach the token
+  // from the previous owner first, otherwise the previous account keeps
+  // receiving this device's notifications (e.g. seller getting a customer's
+  // notifications after switching accounts).
+  await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { fcmToken: token, id: { not: user.id } },
+      data: { fcmToken: null },
+    }),
+    prisma.user.update({
+      where: { id: user.id },
+      data: { fcmToken: token },
+    }),
+  ]);
 
   return NextResponse.json({ ok: true });
 }
