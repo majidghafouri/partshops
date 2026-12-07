@@ -6,10 +6,12 @@ import ir.partshops.nativeapp.data.local.PersistentCookieJar
 import ir.partshops.nativeapp.data.remote.ApiClient
 import ir.partshops.nativeapp.data.repository.AuthRepository
 import ir.partshops.nativeapp.data.repository.PartshopRepository
+import okhttp3.OkHttpClient
 
 class AppContainer(context: Context) {
     private val cookieJar = PersistentCookieJar(context)
-    val api = ApiClient.create(cookieJar)
+    val httpClient: OkHttpClient = ApiClient.createClient(cookieJar)
+    val api = ApiClient.create(httpClient)
 
     val authRepository = AuthRepository(api, cookieJar)
     val repository = PartshopRepository(api)

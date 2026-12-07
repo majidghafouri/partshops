@@ -19,7 +19,7 @@ object ApiClient {
         isLenient = true
     }
 
-    fun create(cookieJar: CookieJar): PartshopApi {
+    fun createClient(cookieJar: CookieJar): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
@@ -31,14 +31,16 @@ object ApiClient {
             redactHeader("Authorization")
         }
 
-        val client = OkHttpClient.Builder()
+        return OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(logging)
             .build()
+    }
 
+    fun create(client: OkHttpClient): PartshopApi {
         return Retrofit.Builder()
             .baseUrl(BuildConfig.API_BASE_URL)
             .client(client)
