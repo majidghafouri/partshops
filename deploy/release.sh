@@ -51,13 +51,19 @@ rsync -az --delete \
   --exclude 'deploy/.env.db' \
   ./ "${VPS_USER}@${VPS_HOST}:${VPS_PATH}/"
 
-echo "==> [2/4] Building image on VPS (this takes a few minutes)"
+echo "==> [2/4] Building image on VPS (no cache)"
 ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
-  "cd ${VPS_PATH}/deploy && docker compose build app 2>&1 | tail -5"
+  "cd ${VPS_PATH}/deploy && docker compose build --pull --no-cache app 2>&1 | tail -8"
 
-echo "==> [3/4] Recreating container"
+echo "==> [3/4] Recreating container + applying nginx config"
 ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
-  "cd ${VPS_PATH}/deploy && docker compose up -d --no-build app && docker compose exec -T app npx prisma db push 2>&1 | tail -3"
+  "cd ${VPS_PATH}/deploy \
+   && install -m 644 nginx.partshops.conf /etc/nginx/sites-available/partshops.ir \
+   && ln -sfn /etc/nginx/sites-available/partshops.ir /etc/nginx/sites-enabled/partshops.ir \
+   && nginx -t \
+   && systemctl reload nginx \
+   && docker compose up -d --force-recreate --no-build app \
+   && docker compose exec -T app npx prisma db push 2>&1 | tail -3"
 
 echo "==> [4/4] Verifying ${SITE_URL}"
 EXPECTED_VERSION="$(tr -d '[:space:]' < public/version.txt)"
