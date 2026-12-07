@@ -43,6 +43,8 @@ rsync -az --delete \
   --exclude native-android \
   --exclude android \
   --exclude ios \
+  --include '.env.example' \
+  --include '.env.db.example' \
   --exclude '.env' \
   --exclude '.env.*' \
   --exclude 'deploy/.env' \
