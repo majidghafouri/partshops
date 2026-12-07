@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { head } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
@@ -22,13 +21,6 @@ import {
 } from "@/lib/attachments";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(process.cwd(), "data", "uploads");
-
-function isLocalStorageMode() {
-  if (process.env.UPLOAD_STORAGE === "local") return true;
-  if (process.env.UPLOAD_STORAGE === "blob") return false;
-  if (process.env.VERCEL) return false;
-  return !process.env.BLOB_READ_WRITE_TOKEN;
-}
 
 const attachmentInputSchema = z.object({
   pathname: z.string().min(1),
@@ -100,39 +92,29 @@ async function resolveAttachments(
       let size = 0;
       let url = "";
 
-      if (isLocalStorageMode()) {
-        const abs = path.join(UPLOAD_DIR, input.pathname);
-        const st = await stat(abs).catch(() => null);
-        if (!st || !st.isFile()) {
-          throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
-        }
-        size = st.size;
-        const ext = path.extname(input.pathname).toLowerCase();
-        mimeType = ext === ".png" ? "image/png"
-          : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg"
-          : ext === ".webp" ? "image/webp"
-          : ext === ".avif" ? "image/avif"
-          : ext === ".heic" ? "image/heic"
-          : ext === ".heif" ? "image/heif"
-          : ext === ".mp4" || ext === ".m4v" ? "video/mp4"
-          : ext === ".webm" ? (input.kind === "AUDIO" ? "audio/webm" : "video/webm")
-          : ext === ".mov" ? "video/quicktime"
-          : ext === ".mp3" ? "audio/mpeg"
-          : ext === ".ogg" ? (input.kind === "AUDIO" ? "audio/ogg" : "video/ogg")
-          : ext === ".wav" ? "audio/wav"
-          : ext === ".m4a" ? "audio/mp4"
-          : ext === ".aac" ? "audio/aac"
-          : "application/octet-stream";
-        url = `/api/attachments/local/${input.pathname}`;
-      } else {
-        const metadata = await head(input.pathname).catch(() => null);
-        if (!metadata) {
-          throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
-        }
-        mimeType = metadata.contentType;
-        size = metadata.size;
-        url = metadata.url;
+      const abs = path.join(UPLOAD_DIR, input.pathname);
+      const st = await stat(abs).catch(() => null);
+      if (!st || !st.isFile()) {
+        throw new AttachmentInputError(field, "فایل بارگذاری‌شده پیدا نشد؛ دوباره تلاش کنید");
       }
+      size = st.size;
+      const ext = path.extname(input.pathname).toLowerCase();
+      mimeType = ext === ".png" ? "image/png"
+        : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg"
+        : ext === ".webp" ? "image/webp"
+        : ext === ".avif" ? "image/avif"
+        : ext === ".heic" ? "image/heic"
+        : ext === ".heif" ? "image/heif"
+        : ext === ".mp4" || ext === ".m4v" ? "video/mp4"
+        : ext === ".webm" ? (input.kind === "AUDIO" ? "audio/webm" : "video/webm")
+        : ext === ".mov" ? "video/quicktime"
+        : ext === ".mp3" ? "audio/mpeg"
+        : ext === ".ogg" ? (input.kind === "AUDIO" ? "audio/ogg" : "video/ogg")
+        : ext === ".wav" ? "audio/wav"
+        : ext === ".m4a" ? "audio/mp4"
+        : ext === ".aac" ? "audio/aac"
+        : "application/octet-stream";
+      url = `/api/attachments/local/${input.pathname}`;
 
       const limit = ATTACHMENT_LIMITS[input.kind];
       if (!(limit.types as readonly string[]).includes(mimeType)) {

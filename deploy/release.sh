@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# One-command release/deploy for partshops.ir.
+#
+# Production is a Docker container on the VPS (87.107.130.71), served by nginx.
+# There is NO Vercel. Never deploy this project to Vercel.
+#
+# What it does:
+#   1. rsync the working tree to /opt/partshops on the VPS (excluding secrets,
+#      node_modules, .next, native-android, capacitor android/, .git).
+#   2. Rebuild the app image on the VPS (no cache for the public/ + source layer
+#      is guaranteed correct because rsync only changes files that changed).
+#   3. Recreate the container and wait for it to become healthy.
+#   4. Verify the version + APK now served by https://partshops.ir.
+#
+# Usage (from repo root):
+#   ./deploy/release.sh
+#
+# Override target with env vars if needed:
+#   VPS_HOST, VPS_USER, VPS_PATH, SSH_KEY, SITE_URL
+
+set -euo pipefail
+
+VPS_HOST="${VPS_HOST:-87.107.130.71}"
+VPS_USER="${VPS_USER:-root}"
+VPS_PATH="${VPS_PATH:-/opt/partshops}"
+SSH_KEY="${SSH_KEY:-$HOME/.ssh/figureforge_ci}"
+SITE_URL="${SITE_URL:-https://partshops.ir}"
+
+SSH_OPTS=(-o StrictHostKeyChecking=no -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=20)
+if [[ -f "$SSH_KEY" ]]; then
+  SSH_OPTS+=(-i "$SSH_KEY")
+fi
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO_ROOT"
+
+echo "==> [1/4] Syncing source to ${VPS_USER}@${VPS_HOST}:${VPS_PATH}"
+rsync -az --delete \
+  -e "ssh ${SSH_OPTS[*]}" \
+  --exclude node_modules \
+  --exclude .next \
+  --exclude .git \
+  --exclude .vercel \
+  --exclude native-android \
+  --exclude android \
+  --exclude ios \
+  --exclude '.env' \
+  --exclude '.env.*' \
+  --exclude 'deploy/.env' \
+  --exclude 'deploy/.env.db' \
+  ./ "${VPS_USER}@${VPS_HOST}:${VPS_PATH}/"
+
+echo "==> [2/4] Building image on VPS (this takes a few minutes)"
+ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
+  "cd ${VPS_PATH}/deploy && docker compose build app 2>&1 | tail -5"
+
+echo "==> [3/4] Recreating container"
+ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
+  "cd ${VPS_PATH}/deploy && docker compose up -d --no-build app && docker compose exec -T app npx prisma db push 2>&1 | tail -3"
+
+echo "==> [4/4] Verifying ${SITE_URL}"
+EXPECTED_VERSION="$(tr -d '[:space:]' < public/version.txt)"
+sleep 3
+LIVE_VERSION="$(curl -fsS "${SITE_URL}/version.txt" | tr -d '[:space:]')"
+APK_LEN="$(curl -fsSI "${SITE_URL}/downloads/partshop.apk" | awk 'tolower($1)=="content-length:"{print $2}' | tr -d '\r')"
+API_VERSION="$(curl -fsS "${SITE_URL}/api/app-version" | sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p')"
+
+echo "    expected version : ${EXPECTED_VERSION}"
+echo "    /version.txt     : ${LIVE_VERSION}"
+echo "    /api/app-version : ${API_VERSION}"
+echo "    APK content-length: ${APK_LEN}"
+
+if [[ "$LIVE_VERSION" != "$EXPECTED_VERSION" || "$API_VERSION" != "$EXPECTED_VERSION" ]]; then
+  echo "!! Version mismatch — deploy did NOT take effect" >&2
+  exit 1
+fi
+
+echo "==> OK: ${SITE_URL} is serving ${EXPECTED_VERSION}"

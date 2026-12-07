@@ -19,7 +19,6 @@
     "@capacitor/core": "^6.2.3",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
-    "@vercel/blob": "^2.8.2",
     "bcryptjs": "^3.0.3",
     "firebase-admin": "^14.5.1",
     "jose": "^6.2.12",
