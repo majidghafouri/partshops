@@ -1,12 +1,12 @@
-# Partshops deploy (VPS only — there is NO Vercel)
+# Partshops deploy (self-hosted VPS only)
 
 Production: **`https://partshops.ir`** → nginx → Docker container `partshops-app:latest`,
 on VPS **`87.107.130.71`** at `/opt/partshops`. `figureforge.ir` runs on
 `127.0.0.1:3000` behind the same nginx and **must not be touched**. Partshops binds
 only `127.0.0.1:3001`.
 
-> **Never deploy this project to Vercel.** All previous Vercel config was removed.
-> Uploads use local disk (`/app/data/uploads`), not Vercel Blob.
+> **Self-hosted only.** Never deploy this project to a third-party hosting
+> platform or any `*.app` preview domain. Uploads use local disk (`/app/data/uploads`).
 
 ## Normal release (one command)
 
@@ -28,8 +28,8 @@ Overrides: `VPS_HOST`, `VPS_USER`, `VPS_PATH`, `SSH_KEY`, `SITE_URL`.
 
 ## Why releases used to "not update"
 
-The website is served by the VPS Docker image. Committing to git or deploying to
-Vercel does **nothing** to `partshops.ir`. The new APK only appears after the source
+The website is served by the VPS Docker image. Committing to git does **nothing**
+to `partshops.ir`. The new APK only appears after the source
 is `rsync`-ed to the VPS **and** the image is rebuilt (`docker compose build`). The
 APK/`version.txt` live in `public/`, which is baked into the image at build time — so
 you must rebuild, not just copy files into a running container.
@@ -75,6 +75,6 @@ Cron (already installed on the VPS): daily expire job
 
 ## Notes
 - Uploads: local disk (`UPLOAD_DIR=/app/data/uploads`), persisted via the
-  `/opt/partshops-data/uploads` bind mount. No Vercel Blob.
+  `/opt/partshops-data/uploads` bind mount.
 - Google OAuth redirect URI: `https://partshops.ir/api/auth/google/callback`.
 - Do **not** modify `/opt/figureforge` or its nginx config.

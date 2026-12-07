@@ -13,9 +13,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Production is **`https://partshops.ir`**, served by a **Docker container on the VPS
 `87.107.130.71`** (`/opt/partshops`, nginx → `127.0.0.1:3001`).
 
-- **There is NO Vercel.** Do not run `vercel`, do not add Vercel config, do not
-  deploy to any `*.vercel.app`. Vercel was fully removed.
-- Uploads use **local disk** (`/app/data/uploads`), not Vercel Blob.
+- **Self-hosted only.** Never deploy this project to a third-party hosting platform
+  or any `*.app` preview domain. The only deploy target is the VPS below.
+- Uploads use **local disk** (`/app/data/uploads`).
 - Committing/pushing to git does **not** deploy. Deploy with:
 
   ```bash

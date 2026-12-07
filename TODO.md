@@ -20,10 +20,10 @@ Updated: 2026-12-04. Production build is deployed to `https://partshops.ir`; OTP
 ## Production notes already done
 
 - Additive Prisma schema change for `Attachment` was pushed and deployed.
-- Uploads now use local disk storage on the VPS (Vercel Blob removed entirely).
+- Uploads use local disk storage on the VPS.
 - Verified production image/audio/video upload, request creation, authenticated attachment proxy, and anonymous `401` blocking; smoke user and blobs were cleaned up.
 - OTP production fallback correctly returns Farsi `503` with `field: "email"` until SMTP is configured.
-- Git repository is live on GitHub (`majidghafouri/partshops`). Deploys go to the VPS via `./deploy/release.sh` (no Vercel).
+- Git repository is live on GitHub (`majidghafouri/partshops`). Deploys go to the VPS via `./deploy/release.sh`.
 - Seller signup is now minimal with guided profile onboarding; Dana font applied.
 
 ## Optional later polish

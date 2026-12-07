@@ -2,7 +2,7 @@
 # One-command release/deploy for partshops.ir.
 #
 # Production is a Docker container on the VPS (87.107.130.71), served by nginx.
-# There is NO Vercel. Never deploy this project to Vercel.
+# Self-hosted only — never deploy this project to a third-party hosting platform.
 #
 # What it does:
 #   1. rsync the working tree to /opt/partshops on the VPS (excluding secrets,
@@ -40,7 +40,6 @@ rsync -az --delete \
   --exclude node_modules \
   --exclude .next \
   --exclude .git \
-  --exclude .vercel \
   --exclude native-android \
   --exclude android \
   --exclude ios \
