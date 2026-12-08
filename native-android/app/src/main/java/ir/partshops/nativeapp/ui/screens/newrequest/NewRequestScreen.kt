@@ -1,5 +1,6 @@
 package ir.partshops.nativeapp.ui.screens.newrequest
 
+import android.app.Activity
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
@@ -200,6 +201,43 @@ fun NewRequestScreen(
         }
     }
 
+    val localMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val deletedUrl = result.data?.getStringExtra(MediaPlayerActivity.EXTRA_DELETED_URL)
+            if (deletedUrl != null) {
+                val photoIndex = photos.indexOfFirst { Uri.fromFile(it.file).toString() == deletedUrl }
+                when {
+                    photoIndex >= 0 -> {
+                        runCatching { photos[photoIndex].file.delete() }
+                        photos.removeAt(photoIndex)
+                    }
+                    audio?.let { Uri.fromFile(it.file).toString() == deletedUrl } == true -> {
+                        audio?.let { runCatching { it.file.delete() } }
+                        audio = null
+                    }
+                    video?.let { Uri.fromFile(it.file).toString() == deletedUrl } == true -> {
+                        video?.let { runCatching { it.file.delete() } }
+                        video = null
+                    }
+                }
+            }
+        }
+    }
+
+    val launchLocalPreview: (File, String) -> Unit = { file, kind ->
+        localMediaLauncher.launch(
+            MediaPlayerActivity.intent(
+                context = context,
+                url = Uri.fromFile(file).toString(),
+                kind = kind,
+                allowDelete = true,
+                newTask = false,
+            ),
+        )
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             runCatching { recorder?.stop() }
@@ -342,7 +380,7 @@ fun NewRequestScreen(
                             if (audio != null && !isRecording) {
                                 Text("پیام صوتی آماده", style = MaterialTheme.typography.bodySmall, color = PartshopOrange)
                                 TextButton(onClick = {
-                                    audio?.let { openLocalMedia(context, it.file, "AUDIO") }
+                                    audio?.let { launchLocalPreview(it.file, "AUDIO") }
                                 }) { Text("پخش") }
                                 TextButton(onClick = { audio = null }) { Text("حذف") }
                             }
@@ -361,7 +399,7 @@ fun NewRequestScreen(
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(PartshopSurfaceHover)
-                                                .clickable { openLocalMedia(context, p.file, "IMAGE") },
+                                                .clickable { launchLocalPreview(p.file, "IMAGE") },
                                         )
                                         TextButton(
                                             onClick = { photos.removeAt(i) },
@@ -383,7 +421,7 @@ fun NewRequestScreen(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(PartshopSurfaceHover)
                                         .clickable {
-                                            video?.let { openLocalMedia(context, it.file, "VIDEO") }
+                                            video?.let { launchLocalPreview(it.file, "VIDEO") }
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -395,7 +433,7 @@ fun NewRequestScreen(
                                     Text("برای پیش‌نمایش لمس کنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = {
-                                    video?.let { openLocalMedia(context, it.file, "VIDEO") }
+                                    video?.let { launchLocalPreview(it.file, "VIDEO") }
                                 }) { Text("پخش") }
                                 TextButton(onClick = { video = null }) { Text("حذف") }
                             }
@@ -563,12 +601,6 @@ private fun validate(items: List<ItemFormState>, address: String, phone: String,
 
 private fun PickedFile.toPending(kind: String): PendingAttachment =
     PendingAttachment(kind = kind, file = file, mimeType = mimeType, durationSeconds = durationSeconds)
-
-private fun openLocalMedia(context: Context, file: File, kind: String) {
-    context.startActivity(
-        MediaPlayerActivity.intent(context, Uri.fromFile(file).toString(), kind),
-    )
-}
 
 private fun copyUriToCache(context: Context, uri: Uri, prefix: String): PickedFile? {
     return runCatching {
