@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
   ClipboardList,
+  Database,
   ShieldCheck,
   Store,
   UserCheck,
@@ -53,10 +54,19 @@ export default async function AdminPage() {
           <h1 className="text-2xl font-black">پنل مدیریت</h1>
           <p className="text-sm text-muted mt-1">فروشندگان، دسته‌بندی‌ها و درخواست‌های پلتفرم را مدیریت کنید.</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full bg-success/10 text-success px-3 py-1.5 text-[11px] font-bold">
-          <ShieldCheck className="w-4 h-4" />
-          دسترسی مدیر
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/database"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[11px] font-bold text-muted hover:border-primary/40 hover:text-primary transition-colors"
+          >
+            <Database className="w-4 h-4" />
+            مشاهده دیتابیس
+          </Link>
+          <span className="inline-flex items-center gap-2 rounded-full bg-success/10 text-success px-3 py-1.5 text-[11px] font-bold">
+            <ShieldCheck className="w-4 h-4" />
+            دسترسی مدیر
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
