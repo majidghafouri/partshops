@@ -58,6 +58,8 @@ ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
 echo "==> [3/4] Recreating container + applying nginx config"
 ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
   "cd ${VPS_PATH}/deploy \
+   && rm -f /etc/nginx/sites-enabled/partshops /etc/nginx/sites-enabled/partshops.conf \
+             /etc/nginx/sites-available/partshops /etc/nginx/sites-available/partshops.conf \
    && install -m 644 nginx.partshops.conf /etc/nginx/sites-available/partshops.ir \
    && ln -sfn /etc/nginx/sites-available/partshops.ir /etc/nginx/sites-enabled/partshops.ir \
    && nginx -t \
