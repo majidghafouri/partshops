@@ -1,19 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-const SESSION_COOKIE = "partshop_session";
+// Next.js 16 renamed `middleware` to `proxy`. This runs before route handlers
+// and pages, and stamps private/no-store caching on every authenticated or
+// user-specific response so browsers and intermediaries never store it.
+const NO_STORE = "private, no-store, no-cache, must-revalidate, max-age=0";
 
 export function proxy(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const response = NextResponse.next();
+  const { pathname } = request.nextUrl;
 
-  if (!token) {
-    const loginUrl = new URL("/auth/login", request.url);
-    loginUrl.searchParams.set("next", request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+
+  // The SSE endpoint sets its own long-lived streaming cache headers.
+  if (pathname !== "/api/realtime/stream") {
+    response.headers.set("Cache-Control", NO_STORE);
+    response.headers.set("Pragma", "no-cache");
   }
 
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {
-  matcher: ["/seller/:path*", "/account/:path*", "/admin/:path*", "/request/:path*", "/notifications"],
+  matcher: [
+    "/api/:path*",
+    "/account/:path*",
+    "/admin/:path*",
+    "/seller/:path*",
+    "/notifications/:path*",
+    "/request/:path*",
+  ],
 };

@@ -18,6 +18,7 @@ import {
   normalizePageSize,
   type DbColumn,
 } from "@/lib/db-browser";
+import { writeAuditLog } from "@/lib/audit";
 import { formatDate } from "@/lib/status";
 
 export const metadata = {
@@ -38,6 +39,7 @@ const TABLE_LABELS: Record<string, string> = {
   Offer: "پیشنهادها",
   Notification: "اعلان‌ها",
   Attachment: "پیوست‌ها",
+  AuditLog: "گزارش فعالیت",
 };
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
@@ -151,6 +153,19 @@ export default async function AdminDatabasePage({
         search,
       })
     : null;
+
+  if (params.table && activeTable) {
+    await writeAuditLog({
+      actor: user,
+      action: "admin.db.view",
+      targetType: "DbTable",
+      targetId: activeTable,
+      metadata: {
+        search: search ? search.slice(0, 200) : null,
+        page: Number.isFinite(page) ? page : 1,
+      },
+    });
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">

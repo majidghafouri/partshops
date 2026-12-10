@@ -3,6 +3,7 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, createSession } from "@/lib/auth";
+import { clientIp, rateLimit, rateLimitedMessage } from "@/lib/rate-limit";
 
 const registerSchema = z.object({
   name: z.string().min(2, "نام الزامی است"),
@@ -13,6 +14,15 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const ip = clientIp(request);
+  const ipLimit = rateLimit(`register:ip:${ip}`, 10, 60 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(rateLimitedMessage(ipLimit), {
+      status: 429,
+      headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+    });
+  }
+
   try {
     const body = await request.json();
     const parsed = registerSchema.safeParse(body);
@@ -21,13 +31,22 @@ export async function POST(request: NextRequest) {
     }
 
     const { name, email, password, role, city } = parsed.data;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const emailLimit = rateLimit(`register:email:${normalizedEmail}`, 5, 60 * 60 * 1000);
+    if (!emailLimit.allowed) {
+      return NextResponse.json(rateLimitedMessage(emailLimit), {
+        status: 429,
+        headers: { "Retry-After": String(emailLimit.retryAfterSeconds) },
+      });
+    }
 
     const hashedPassword = await hashPassword(password);
 
     const user = await prisma.user.create({
       data: {
         name,
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         password: hashedPassword,
         role,
         city,

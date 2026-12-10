@@ -1,0 +1,43 @@
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+web:
+  title: "PartShop / Infra Status"
+
+endpoints:
+  - name: partshops-site
+    group: partshops
+    url: "https://partshops.ir/"
+    interval: 60s
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 5000"
+      - "[CERTIFICATE_EXPIRATION] > 336h"
+
+  - name: partshops-health
+    group: partshops
+    url: "https://partshops.ir/api/health"
+    interval: 60s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].ok == true"
+
+  - name: partshops-ssh
+    group: partshops
+    url: "tcp://87.107.130.71:22"
+    interval: 60s
+    conditions:
+      - "[CONNECTED] == true"
+
+# Alerting: add a provider below, then attach it to endpoints with an `alerts`
+# list. See https://gatus.io/docs/alerting for the exact schema.
+# alerting:
+#   telegram:
+#     token: "123456:replace"
+#     id: "replace-with-chat-id"
+#     default-alert:
+#       description: "PartShop"
+#       send-on-resolved: true
+#       failure-threshold: 3
+#       success-threshold: 2

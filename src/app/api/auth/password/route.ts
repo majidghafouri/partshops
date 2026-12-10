@@ -3,6 +3,7 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, verifyPassword, hashPassword } from "@/lib/auth";
+import { clientIp, rateLimit, rateLimitedMessage } from "@/lib/rate-limit";
 
 const schema = z.object({
   currentPassword: z.string().min(1, "رمز عبور فعلی الزامی است"),
@@ -13,6 +14,16 @@ export async function POST(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+  }
+
+  const ipLimit = rateLimit(`password:ip:${clientIp(request)}`, 30, 15 * 60 * 1000);
+  const userLimit = rateLimit(`password:user:${user.id}`, 10, 15 * 60 * 1000);
+  const blocked = !ipLimit.allowed ? ipLimit : !userLimit.allowed ? userLimit : null;
+  if (blocked) {
+    return NextResponse.json(rateLimitedMessage(blocked), {
+      status: 429,
+      headers: { "Retry-After": String(blocked.retryAfterSeconds) },
+    });
   }
 
   try {

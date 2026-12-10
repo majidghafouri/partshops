@@ -7,10 +7,11 @@
 # What it does:
 #   1. rsync the working tree to /opt/partshops on the VPS (excluding secrets,
 #      node_modules, .next, native-android, capacitor android/, .git).
-#   2. Rebuild the app image on the VPS (no cache for the public/ + source layer
-#      is guaranteed correct because rsync only changes files that changed).
-#   3. Recreate the container and wait for it to become healthy.
-#   4. Verify the version + APK now served by https://partshops.ir.
+#   2. Rebuild the app image on the VPS (no cache, so public/ + source is fresh).
+#   3. Apply Prisma migrations (baseline the legacy db-push schema once, then
+#      `prisma migrate deploy`).
+#   4. Recreate the container (wait for its healthcheck) and reload nginx.
+#   5. Run the post-deploy smoke test against the live site.
 #
 # Usage (from repo root):
 #   ./deploy/release.sh
@@ -34,7 +35,9 @@ fi
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
-echo "==> [1/4] Syncing source to ${VPS_USER}@${VPS_HOST}:${VPS_PATH}"
+chmod +x deploy/migrate.sh deploy/smoke-test.sh deploy/backup.sh 2>/dev/null || true
+
+echo "==> [1/5] Syncing source to ${VPS_USER}@${VPS_HOST}:${VPS_PATH}"
 rsync -az --delete \
   -e "ssh ${SSH_OPTS[*]}" \
   --exclude node_modules \
@@ -49,13 +52,18 @@ rsync -az --delete \
   --exclude '.env.*' \
   --exclude 'deploy/.env' \
   --exclude 'deploy/.env.db' \
+  --exclude 'deploy/.backup.env' \
   ./ "${VPS_USER}@${VPS_HOST}:${VPS_PATH}/"
 
-echo "==> [2/4] Building image on VPS (no cache)"
+echo "==> [2/5] Building image on VPS (no cache)"
 ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
   "cd ${VPS_PATH}/deploy && docker compose build --pull --no-cache app 2>&1 | tail -8"
 
-echo "==> [3/4] Recreating container + applying nginx config"
+echo "==> [3/5] Applying database migrations"
+ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
+  "cd ${VPS_PATH}/deploy && ./migrate.sh"
+
+echo "==> [4/5] Recreating container + applying nginx config"
 ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
   "cd ${VPS_PATH}/deploy \
    && rm -f /etc/nginx/sites-enabled/partshops /etc/nginx/sites-enabled/partshops.conf \
@@ -64,24 +72,11 @@ ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}" \
    && ln -sfn /etc/nginx/sites-available/partshops.ir /etc/nginx/sites-enabled/partshops.ir \
    && nginx -t \
    && systemctl reload nginx \
-   && docker compose up -d --force-recreate --no-build app \
-   && docker compose exec -T app npx prisma db push 2>&1 | tail -3"
+   && docker compose up -d --force-recreate --no-build --wait app"
 
-echo "==> [4/4] Verifying ${SITE_URL}"
-EXPECTED_VERSION="$(tr -d '[:space:]' < public/version.txt)"
-sleep 3
-LIVE_VERSION="$(curl -fsS "${SITE_URL}/version.txt" | tr -d '[:space:]')"
-APK_LEN="$(curl -fsSI "${SITE_URL}/downloads/partshop.apk" | awk 'tolower($1)=="content-length:"{print $2}' | tr -d '\r')"
-API_VERSION="$(curl -fsS "${SITE_URL}/api/app-version" | sed -n 's/.*"versionName":"\([^"]*\)".*/\1/p')"
+echo "==> [5/5] Smoke test ${SITE_URL}"
+EXPECTED_VERSION="$(tr -d '[:space:]' < public/version.txt)" \
+  SITE_URL="${SITE_URL}" \
+  ./deploy/smoke-test.sh
 
-echo "    expected version : ${EXPECTED_VERSION}"
-echo "    /version.txt     : ${LIVE_VERSION}"
-echo "    /api/app-version : ${API_VERSION}"
-echo "    APK content-length: ${APK_LEN}"
-
-if [[ "$LIVE_VERSION" != "$EXPECTED_VERSION" || "$API_VERSION" != "$EXPECTED_VERSION" ]]; then
-  echo "!! Version mismatch — deploy did NOT take effect" >&2
-  exit 1
-fi
-
-echo "==> OK: ${SITE_URL} is serving ${EXPECTED_VERSION}"
+echo "==> OK: ${SITE_URL} is serving $(cat public/version.txt)"

@@ -49,6 +49,10 @@ export default function LiveRefresh({
   useEffect(() => {
     const eventNames = eventKey.split(",");
     let closed = false;
+    let source: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
 
     const playSound = () => {
       try {
@@ -79,11 +83,54 @@ export default function LiveRefresh({
       }
     };
 
-    const source = new EventSource("/api/realtime/stream");
-    source.onmessage = handle;
-    for (const name of eventNames) {
-      source.addEventListener(name, handle as EventListener);
-    }
+    const detach = () => {
+      if (!source) return;
+      source.onopen = null;
+      source.onerror = null;
+      source.onmessage = null;
+      source.close();
+      source = null;
+    };
+
+    const armWatchdog = () => {
+      if (watchdog) clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (closed) return;
+        detach();
+        scheduleReconnect();
+      }, 60_000);
+    };
+
+    const scheduleReconnect = () => {
+      if (closed || reconnectTimer) return;
+      const base = Math.min(30_000, 1_000 * 2 ** attempt);
+      const jitter = Math.floor(Math.random() * Math.min(1_000, base / 2));
+      attempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        connect();
+      }, base + jitter);
+    };
+
+    const connect = () => {
+      if (closed) return;
+      source = new EventSource("/api/realtime/stream");
+      source.onopen = () => {
+        attempt = 0;
+        armWatchdog();
+      };
+      source.onmessage = handle;
+      for (const name of eventNames) {
+        source.addEventListener(name, handle as EventListener);
+      }
+      source.addEventListener("ping", armWatchdog);
+      source.onerror = () => {
+        detach();
+        scheduleReconnect();
+      };
+    };
+
+    connect();
 
     const interval = setInterval(() => {
       if (!closed) router.refresh();
@@ -91,11 +138,10 @@ export default function LiveRefresh({
 
     return () => {
       closed = true;
-      source.close();
+      detach();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (watchdog) clearTimeout(watchdog);
       clearInterval(interval);
-      for (const name of eventNames) {
-        source.removeEventListener(name, handle as EventListener);
-      }
     };
   }, [eventKey, intervalMs, router]);
 

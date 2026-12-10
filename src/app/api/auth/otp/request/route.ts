@@ -4,6 +4,7 @@ import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { generateOtpCode } from "@/lib/auth";
 import { isEmailConfigured, sendOtpEmail } from "@/lib/email";
+import { clientIp, rateLimit, rateLimitedMessage } from "@/lib/rate-limit";
 
 const requestSchema = z.object({
   email: z.string().email("ایمیل نامعتبر است"),
@@ -13,6 +14,14 @@ const OTP_TTL_MINUTES = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 export async function POST(request: NextRequest) {
+  const ipLimit = rateLimit(`otp-request:ip:${clientIp(request)}`, 20, 60 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(rateLimitedMessage(ipLimit), {
+      status: 429,
+      headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+    });
+  }
+
   try {
     const body = await request.json();
     const parsed = requestSchema.safeParse(body);

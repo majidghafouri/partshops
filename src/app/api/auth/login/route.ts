@@ -3,6 +3,8 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword, createSession } from "@/lib/auth";
+import { clientIp, rateLimit, rateLimitedMessage } from "@/lib/rate-limit";
+import { writeAuditLog } from "@/lib/audit";
 
 const loginSchema = z
   .object({
@@ -11,6 +13,15 @@ const loginSchema = z
   });
 
 export async function POST(request: NextRequest) {
+  const ip = clientIp(request);
+  const ipLimit = rateLimit(`login:ip:${ip}`, 50, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(rateLimitedMessage(ipLimit), {
+      status: 429,
+      headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+    });
+  }
+
   try {
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
@@ -20,6 +31,14 @@ export async function POST(request: NextRequest) {
     }
 
     const email = parsed.data.identifier.trim().toLowerCase();
+
+    const emailLimit = rateLimit(`login:email:${email}`, 10, 15 * 60 * 1000);
+    if (!emailLimit.allowed) {
+      return NextResponse.json(rateLimitedMessage(emailLimit), {
+        status: 429,
+        headers: { "Retry-After": String(emailLimit.retryAfterSeconds) },
+      });
+    }
 
     const user = await prisma.user.findUnique({ where: { email } });
 
@@ -31,6 +50,14 @@ export async function POST(request: NextRequest) {
     }
 
     await createSession(user.id);
+
+    if (user.role === "ADMIN") {
+      await writeAuditLog({
+        actor: { id: user.id, email: user.email },
+        action: "admin.login",
+        ip,
+      });
+    }
 
     return NextResponse.json({
       message: "ورود موفق",

@@ -4,6 +4,8 @@ import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getCategoriesFlat } from "@/lib/db";
+import { writeAuditLog } from "@/lib/audit";
+import { clientIp } from "@/lib/rate-limit";
 
 function slugify(text: string): string {
   const base = text
@@ -61,6 +63,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await writeAuditLog({
+      actor: user,
+      action: "category.create",
+      targetType: "Category",
+      targetId: category.id,
+      metadata: { name: category.name, parentId: category.parentId },
+      ip: clientIp(request),
+    });
+
     return NextResponse.json(
       {
         message: "دسته‌بندی ایجاد شد",
@@ -109,6 +120,19 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
+    await writeAuditLog({
+      actor: user,
+      action: "category.update",
+      targetType: "Category",
+      targetId: category.id,
+      metadata: {
+        name: parsed.data.name ?? null,
+        icon: parsed.data.icon ?? null,
+        sortOrder: parsed.data.sortOrder ?? null,
+      },
+      ip: clientIp(request),
+    });
+
     return NextResponse.json({ message: "دسته‌بندی به‌روزرسانی شد", category });
   } catch (error) {
     console.error("Update category error:", error);
@@ -143,6 +167,15 @@ export async function DELETE(request: NextRequest) {
     }
 
     await prisma.category.delete({ where: { id: parsed.data.id } });
+
+    await writeAuditLog({
+      actor: user,
+      action: "category.delete",
+      targetType: "Category",
+      targetId: parsed.data.id,
+      ip: clientIp(request),
+    });
+
     return NextResponse.json({ message: "دسته‌بندی حذف شد" });
   } catch (error) {
     console.error("Delete category error:", error);

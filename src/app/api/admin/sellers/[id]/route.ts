@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { notifyUser } from "@/lib/notifications";
 import { publishToUser } from "@/lib/realtime";
+import { writeAuditLog } from "@/lib/audit";
+import { clientIp } from "@/lib/rate-limit";
 
 const actionSchema = z.object({
   action: z.enum(["approve", "reject", "suspend", "reactivate"]),
@@ -49,6 +51,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         rejectionReason: action === "reject" ? reason?.trim() || "اطلاعات فروشگاه تایید نشد" : null,
         approvedAt: status === "APPROVED" ? new Date() : seller.approvedAt,
       },
+    });
+
+    await writeAuditLog({
+      actor: user,
+      action: `seller.${action}`,
+      targetType: "SellerProfile",
+      targetId: id,
+      metadata: { status, reason: reason?.trim() || null },
+      ip: clientIp(request),
     });
 
     const messages: Record<string, { title: string; message: string }> = {

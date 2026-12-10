@@ -3,6 +3,7 @@ import { z } from "zod";
 import { validationError } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { clientIp, rateLimit, rateLimitedMessage } from "@/lib/rate-limit";
 
 const verifySchema = z.object({
   email: z.string().email("ایمیل نامعتبر است"),
@@ -12,6 +13,14 @@ const verifySchema = z.object({
 const MAX_ATTEMPTS_PER_WINDOW = 5;
 
 export async function POST(request: NextRequest) {
+  const ipLimit = rateLimit(`otp-verify:ip:${clientIp(request)}`, 60, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(rateLimitedMessage(ipLimit), {
+      status: 429,
+      headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+    });
+  }
+
   try {
     const body = await request.json();
     const parsed = verifySchema.safeParse(body);

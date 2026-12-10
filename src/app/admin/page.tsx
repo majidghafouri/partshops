@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ClipboardList,
   Database,
+  ScrollText,
   ShieldCheck,
   Store,
   UserCheck,
@@ -61,6 +62,13 @@ export default async function AdminPage() {
           >
             <Database className="w-4 h-4" />
             مشاهده دیتابیس
+          </Link>
+          <Link
+            href="/admin/audit"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[11px] font-bold text-muted hover:border-primary/40 hover:text-primary transition-colors"
+          >
+            <ScrollText className="w-4 h-4" />
+            گزارش فعالیت
           </Link>
           <span className="inline-flex items-center gap-2 rounded-full bg-success/10 text-success px-3 py-1.5 text-[11px] font-bold">
             <ShieldCheck className="w-4 h-4" />

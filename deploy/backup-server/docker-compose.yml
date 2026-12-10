@@ -1,0 +1,45 @@
+name: backup-stack
+
+# Off-site backup receiver for partshops.ir (and future projects).
+# Installed at /opt/backup-stack on the backup VPS (31.56.27.149).
+#
+# - rest-server binds to localhost only; nginx terminates TLS on :8443 and
+#   forwards to it. UFW restricts :8443 to the production VPS.
+# - --private-repos gives every user their own repo under /opt/backups/restic.
+# - --append-only means a compromised production host cannot delete/prune
+#   snapshots. Pruning runs locally on this box (see prune.sh).
+services:
+  rest-server:
+    image: restic/rest-server:latest
+    container_name: backup-rest-server
+    restart: unless-stopped
+    environment:
+      DATA_DIRECTORY: /data
+      PASSWORD_FILE: /data/.htpasswd
+      OPTIONS: "--private-repos --append-only"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /opt/backups/restic:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  gatus:
+    image: ghcr.io/twin/gatus:stable
+    container_name: backup-gatus
+    restart: unless-stopped
+    environment:
+      GATUS_CONFIG_PATH: /config/config.yaml
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - /opt/backup-stack/gatus/config.yaml:/config/config.yaml:ro
+      - /opt/backup-stack/gatus/data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
