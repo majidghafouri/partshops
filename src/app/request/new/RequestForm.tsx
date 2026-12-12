@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Plus, Send, Trash2, Clock, ShieldCheck, Paperclip } from "lucide-react";
 import type { Category } from "@/lib/types";
 import type { UploadedMedia } from "@/lib/upload";
@@ -52,25 +52,16 @@ export default function RequestForm({
   defaultCity,
   defaultPhone,
   defaults,
+  initialCategoryId = "",
 }: {
   userId: string;
   categories: Category[];
   defaultCity?: string | null;
   defaultPhone?: string | null;
   defaults?: DeliveryDefaults | null;
+  initialCategoryId?: string;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialCategoryId = useMemo(() => {
-    const slug = searchParams.get("category");
-    if (!slug) return "";
-    for (const parent of categories) {
-      if (parent.slug === slug) return parent.id;
-      const child = parent.children?.find((item) => item.slug === slug);
-      if (child) return child.id;
-    }
-    return "";
-  }, [categories, searchParams]);
 
   const [items, setItems] = useState<ItemInput[]>([makeItem(initialCategoryId)]);
   const [form, setForm] = useState({

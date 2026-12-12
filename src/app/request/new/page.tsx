@@ -12,9 +12,17 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function NewRequestPage() {
+export default async function NewRequestPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const { category: initialCategorySlug } = await searchParams;
   const user = await getSessionUser();
-  if (!user) redirect("/auth/login?next=/request/new");
+  if (!user) {
+    const next = `/request/new${initialCategorySlug ? `?category=${encodeURIComponent(initialCategorySlug)}` : ""}`;
+    redirect(`/auth/login?next=${encodeURIComponent(next)}`);
+  }
   if (user.role !== "CUSTOMER") {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
@@ -38,6 +46,16 @@ export default async function NewRequestPage() {
     getUserDeliveryDefaults(user.id),
   ]);
 
+  const initialCategoryId = (() => {
+    if (!initialCategorySlug) return "";
+    for (const parent of categories) {
+      if (parent.slug === initialCategorySlug) return parent.id;
+      const child = parent.children?.find((item) => item.slug === initialCategorySlug);
+      if (child) return child.id;
+    }
+    return "";
+  })();
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       <div className="mb-6">
@@ -53,6 +71,7 @@ export default async function NewRequestPage() {
           defaultCity={defaults?.city || user.city}
           defaultPhone={defaults?.phone || user.phone}
           defaults={defaults}
+          initialCategoryId={initialCategoryId}
         />
       </Suspense>
     </div>
