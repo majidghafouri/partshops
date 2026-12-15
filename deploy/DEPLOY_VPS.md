@@ -62,6 +62,33 @@ git push
 ./deploy/release.sh                            # <-- this is what actually ships it
 ```
 
+## Push notifications (FCM)
+
+Native push delivery uses Firebase Admin on the server. The Android app registers
+its FCM token at `POST /api/notifications/fcm-token` and the server sends pushes
+from `src/lib/notifications.ts`. In-app notifications and SSE work without FCM,
+but pushes are silent until these variables are set in `deploy/.env`:
+
+```bash
+FIREBASE_PROJECT_ID=partshop-xxxxx
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxx@partshop-xxxxx.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+```
+
+Get them from Firebase Console → Project settings → Service accounts → Generate
+new private key. Keep `FIREBASE_PRIVATE_KEY` on one line with literal `\n`
+characters between lines. After changing `deploy/.env`, recreate the app
+container (`cd /opt/partshops/deploy && docker compose up -d --force-recreate --wait app`).
+Invalid/stale device tokens are cleared automatically on the next send.
+
+Expiry notifications depend on `/api/cron/expire` being called. Reads also
+expire stale requests opportunistically, but for timely expiry pushes add a
+host crontab entry on the VPS:
+
+```bash
+*/5 * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://partshops.ir/api/cron/expire >/dev/null
+```
+
 ## Health & monitoring
 
 - `GET /api/health` → `200` with `{"ok":true,"db":"up",...}`, `503` if Prisma

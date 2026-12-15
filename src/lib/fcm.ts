@@ -1,6 +1,7 @@
 import "server-only";
 import { initializeApp, cert, getApps, type AppOptions } from "firebase-admin/app";
 import { getMessaging, type Messaging } from "firebase-admin/messaging";
+import { channelForSound } from "./notification-sound";
 
 let messaging: Messaging | null = null;
 
@@ -31,17 +32,8 @@ export interface FcmPayload {
   notificationId?: string;
   sound?: string;
   clickAction?: string;
-}
-
-const SOUND_CHANNEL_MAP: Record<string, string> = {
-  notification: "partshop_new_order",
-  expire: "partshop_expire",
-  update_order: "partshop_update_order",
-};
-
-function channelForSound(sound: string | undefined): string | undefined {
-  if (!sound) return undefined;
-  return SOUND_CHANNEL_MAP[sound];
+  ttlSeconds?: number;
+  collapseKey?: string;
 }
 
 export async function sendFcmToToken(
@@ -56,9 +48,11 @@ export async function sendFcmToToken(
     const channelId = channelForSound(payload.sound);
     const androidConfig: Record<string, unknown> = {
       priority: "high",
+      ttl: (payload.ttlSeconds ?? 3600) * 1000,
+      collapseKey: payload.collapseKey ?? "partshop",
       notification: {
         sound: payload.sound ?? "default",
-        clickAction: payload.clickAction ?? `REQUEST_DETAIL_${payload.requestId ?? ""}`,
+        ...(payload.clickAction ? { clickAction: payload.clickAction } : {}),
       },
     };
     if (channelId) {

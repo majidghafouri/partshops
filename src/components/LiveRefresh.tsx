@@ -2,20 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { isAudibleNotification } from "@/lib/notification-sound";
 
 const NOTIFY_SOUND = "/sounds/notification.wav";
-const AUDIBLE_TYPES = new Set([
-  "new_request",
-  "offer_received",
-  "offer_accepted",
-  "offer_accepted_customer",
-  "request_closed",
-  "request_cancelled",
-  "request_shipped",
-  "request_delivered",
-  "seller_approved",
-  "seller_rejected",
-]);
 
 const DEFAULT_EVENTS = [
   "connected",
@@ -23,6 +12,7 @@ const DEFAULT_EVENTS = [
   "offer_received",
   "offer_accepted",
   "offer_accepted_customer",
+  "offer_rejected",
   "request_closed",
   "request_expired",
   "request_cancelled",
@@ -30,6 +20,23 @@ const DEFAULT_EVENTS = [
   "request_delivered",
   "seller_approved",
   "seller_rejected",
+  "new_message",
+  "review_received",
+  "NEW_REQUEST",
+  "OFFER_RECEIVED",
+  "OFFER_ACCEPTED",
+  "OFFER_ACCEPTED_CUSTOMER",
+  "OFFER_REJECTED",
+  "REQUEST_CLOSED",
+  "REQUEST_EXPIRED",
+  "REQUEST_CANCELLED",
+  "REQUEST_SHIPPED",
+  "REQUEST_DELIVERED",
+  "SELLER_APPROVED",
+  "SELLER_REJECTED",
+  "SELLER_REGISTERED",
+  "NEW_MESSAGE",
+  "REVIEW_RECEIVED",
 ];
 
 export default function LiveRefresh({
@@ -75,7 +82,7 @@ export default function LiveRefresh({
         const data = message.data ? JSON.parse(message.data) : {};
         window.dispatchEvent(new CustomEvent("partshop:realtime", { detail: data }));
         if (data.type && data.type !== "connected") {
-          if (AUDIBLE_TYPES.has(String(data.type))) playSound();
+          if (isAudibleNotification(String(data.type))) playSound();
           router.refresh();
         }
       } catch {

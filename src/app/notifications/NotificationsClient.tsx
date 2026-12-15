@@ -7,7 +7,13 @@ import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import type { NotificationView } from "@/lib/types";
 import { formatDate } from "@/lib/status";
 
-export default function NotificationsClient({ initial }: { initial: NotificationView[] }) {
+export default function NotificationsClient({
+  initial,
+  role,
+}: {
+  initial: NotificationView[];
+  role?: string;
+}) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const [tab, setTab] = useState<"all" | "unread">("all");
@@ -42,8 +48,13 @@ export default function NotificationsClient({ initial }: { initial: Notification
 
   const hrefFor = (notification: NotificationView) => {
     if (!notification.requestId) return null;
-    if (notification.type.startsWith("SELLER")) return `/seller/requests/${notification.requestId}`;
-    if (notification.type === "NEW_REQUEST") return `/seller/requests/${notification.requestId}`;
+    if (
+      role === "SELLER" ||
+      notification.type.startsWith("SELLER") ||
+      notification.type === "NEW_REQUEST"
+    ) {
+      return `/seller/requests/${notification.requestId}`;
+    }
     return `/account/requests/${notification.requestId}`;
   };
 

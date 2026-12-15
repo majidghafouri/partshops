@@ -11,6 +11,13 @@ import type {
 } from "./types";
 import { expireStaleRequests } from "./expire";
 import { expandCategoryIds } from "./categories";
+import { summarizeSellerOffers, type SellerOfferRecord } from "./analytics";
+import {
+  EMPTY_SELLER_FILTERS,
+  hasSellerFilters,
+  sortSellerRequests,
+  type SellerRequestFilters,
+} from "./seller-filters";
 
 const sellerSelect = {
   id: true,
@@ -287,7 +294,10 @@ export async function getSellerRequest(id: string, sellerId: string) {
   return { ...mapped, hasMatchingCategory };
 }
 
-export async function getAvailableRequestsForSeller(sellerId: string) {
+export async function getAvailableRequestsForSeller(
+  sellerId: string,
+  filters: SellerRequestFilters = EMPTY_SELLER_FILTERS,
+) {
   await expireStaleRequests();
   const selectedCategoryIds = (
     await prisma.sellerCategory.findMany({
@@ -298,26 +308,60 @@ export async function getAvailableRequestsForSeller(sellerId: string) {
 
   const categoryIds = selectedCategoryIds.length > 0 ? await expandCategoryIds(selectedCategoryIds) : [];
   const categorySet = new Set(categoryIds);
+  const textFilters: Prisma.PartRequestWhereInput[] = [];
+
+  if (filters.q) {
+    const contains = { contains: filters.q, mode: "insensitive" as const };
+    textFilters.push({
+      OR: [
+        { notes: contains },
+        { city: contains },
+        { carMake: contains },
+        { carModel: contains },
+        { plateNumber: contains },
+        { items: { some: { OR: [{ title: contains }, { description: contains }, { brand: contains }, { partNumber: contains }, { notes: contains }] } } },
+      ],
+    });
+  }
+  if (filters.categoryId) {
+    textFilters.push({ items: { some: { categoryId: { in: await expandCategoryIds([filters.categoryId]) } } } });
+  }
+  if (filters.city) textFilters.push({ city: { contains: filters.city, mode: "insensitive" } });
+  if (filters.carMake) textFilters.push({ carMake: { contains: filters.carMake, mode: "insensitive" } });
+  if (filters.carModel) textFilters.push({ carModel: { contains: filters.carModel, mode: "insensitive" } });
+  if (filters.brand) {
+    textFilters.push({ items: { some: { brand: { contains: filters.brand, mode: "insensitive" } } } });
+  }
+  if (filters.matching === "mine") {
+    textFilters.push({ items: { some: { categoryId: { in: categoryIds } } } });
+  }
 
   const requests = await prisma.partRequest.findMany({
     where: {
       status: "OPEN",
       expiresAt: { gt: new Date() },
-      ...(categoryIds.length > 0 ? {} : {}),
+      ...(textFilters.length > 0 ? { AND: textFilters } : {}),
     },
     include: requestInclude,
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: hasSellerFilters(filters) ? 200 : 100,
   });
 
-  const mapped = requests.map((request) => ({
-    ...mapRequest(request, { viewerSellerId: sellerId }),
-    hasMatchingCategory:
-      categorySet.size === 0 ? true : request.items.some((item) => categorySet.has(item.categoryId)),
-  }));
+  const mapped = requests.map((request) => {
+    const view = mapRequest(request, { viewerSellerId: sellerId });
+    return {
+      ...view,
+      address: "پس از پذیرش پیشنهاد، آدرس تحویل نمایش داده می‌شود.",
+      phone: null,
+      customer: { ...view.customer, phone: null },
+      hasMatchingCategory:
+        categorySet.size === 0 ? true : request.items.some((item) => categorySet.has(item.categoryId)),
+    };
+  });
 
-  mapped.sort((a, b) => Number(b.hasMatchingCategory) - Number(a.hasMatchingCategory));
-  return mapped;
+  const matched = sortSellerRequests(mapped.filter((item) => item.hasMatchingCategory), filters.sort);
+  const others = sortSellerRequests(mapped.filter((item) => !item.hasMatchingCategory), filters.sort);
+  return [...matched, ...others];
 }
 
 // Every request relevant to a seller across all statuses: requests that match
@@ -402,6 +446,130 @@ export async function getSellerAcceptedRequests(sellerId: string) {
     take: 50,
   });
   return requests.map((request) => mapRequest(request, { viewerSellerId: sellerId }));
+}
+
+export async function getSellerAnalytics(sellerId: string) {
+  const rows = await prisma.offer.findMany({
+    where: { sellerId },
+    select: {
+      status: true,
+      totalPrice: true,
+      deliveryFee: true,
+      createdAt: true,
+      request: { select: { createdAt: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 2000,
+  });
+  const offers: SellerOfferRecord[] = rows.map((row) => ({
+    status: row.status,
+    totalPrice: row.totalPrice,
+    deliveryFee: row.deliveryFee,
+    createdAt: row.createdAt,
+    requestCreatedAt: row.request.createdAt,
+  }));
+  const [reviewStats, conversations] = await Promise.all([
+    prisma.review.aggregate({
+      where: { sellerId },
+      _avg: { rating: true },
+      _count: { id: true },
+    }),
+    prisma.conversation.count({ where: { sellerId } }),
+  ]);
+  return {
+    ...summarizeSellerOffers(offers),
+    reviewCount: reviewStats._count.id,
+    averageRating: Math.round((reviewStats._avg.rating ?? 0) * 10) / 10,
+    conversations,
+  };
+}
+
+export async function getRequestReview(requestId: string) {
+  return prisma.review.findUnique({
+    where: { requestId },
+    select: {
+      id: true,
+      requestId: true,
+      sellerId: true,
+      rating: true,
+      comment: true,
+      createdAt: true,
+      customer: { select: { name: true } },
+    },
+  });
+}
+
+export async function getSellerReviews(sellerId: string, limit = 20) {
+  return prisma.review.findMany({
+    where: { sellerId },
+    select: {
+      id: true,
+      requestId: true,
+      rating: true,
+      comment: true,
+      createdAt: true,
+      customer: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+}
+
+export async function getCustomerChatSellers(requestId: string, customerId: string) {
+  const request = await prisma.partRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      customerId: true,
+      offers: {
+        select: { seller: { select: { id: true, shopName: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+  if (!request || request.customerId !== customerId) return [];
+  const seen = new Set<string>();
+  return request.offers
+    .map((offer) => offer.seller)
+    .filter((seller) => !seen.has(seller.id) && seen.add(seller.id))
+    .map((seller) => ({ sellerId: seller.id, shopName: seller.shopName }));
+}
+
+export async function getConversationMessages(
+  requestId: string,
+  sellerId: string,
+  viewerUserId: string,
+) {
+  const conversation = await prisma.conversation.findUnique({
+    where: { requestId_sellerId: { requestId, sellerId } },
+    select: { id: true },
+  });
+  if (!conversation) return [];
+
+  await prisma.message.updateMany({
+    where: { conversationId: conversation.id, senderId: { not: viewerUserId }, isRead: false },
+    data: { isRead: true },
+  });
+
+  const messages = await prisma.message.findMany({
+    where: { conversationId: conversation.id },
+    select: {
+      id: true,
+      senderId: true,
+      body: true,
+      createdAt: true,
+      sender: { select: { name: true, role: true } },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+  });
+  return messages.map((message) => ({
+    id: message.id,
+    body: message.body,
+    createdAt: message.createdAt.toISOString(),
+    senderName: message.sender.name,
+    isMine: message.senderId === viewerUserId,
+    isSeller: message.sender.role === "SELLER",
+  }));
 }
 
 export async function getAdminSellers(status?: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED") {

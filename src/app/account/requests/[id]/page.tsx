@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
-import { getCustomerRequest } from "@/lib/db";
+import { getCustomerChatSellers, getCustomerRequest, getRequestReview } from "@/lib/db";
 import {
   OFFER_STATUS_CLASSES,
   OFFER_STATUS_LABELS,
@@ -27,6 +27,8 @@ import LiveRefresh from "@/components/LiveRefresh";
 import AcceptOfferButton from "@/components/AcceptOfferButton";
 import RequestActions from "@/components/RequestActions";
 import AttachmentGallery from "@/components/AttachmentGallery";
+import RequestChat from "@/components/RequestChat";
+import ReviewForm, { type ReviewCardData } from "@/components/ReviewForm";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,20 @@ export default async function CustomerRequestPage({ params }: { params: Promise<
 
   const request = await getCustomerRequest(id, user.id);
   if (!request) notFound();
+
+  const [chatSellers, reviewRow] = await Promise.all([
+    getCustomerChatSellers(id, user.id),
+    getRequestReview(id),
+  ]);
+  const initialReview: ReviewCardData | null = reviewRow
+    ? {
+        id: reviewRow.id,
+        rating: reviewRow.rating,
+        comment: reviewRow.comment,
+        customerName: reviewRow.customer.name,
+        createdAt: reviewRow.createdAt.toISOString(),
+      }
+    : null;
 
   const accepted = request.acceptedOffer;
   const sortedOffers = [...request.offers].sort((a, b) => {
@@ -200,6 +216,18 @@ export default async function CustomerRequestPage({ params }: { params: Promise<
               </div>
             )}
           </section>
+
+          <ReviewForm
+            requestId={request.id}
+            initialReview={initialReview}
+            canReview={request.status === "DELIVERED"}
+          />
+
+          <RequestChat
+            requestId={request.id}
+            sellers={chatSellers}
+            initialSellerId={accepted?.seller.id}
+          />
         </div>
 
         <aside className="space-y-4">

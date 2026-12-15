@@ -5,34 +5,25 @@ import Link from "next/link";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import type { NotificationView } from "@/lib/types";
 import { formatDate } from "@/lib/status";
+import { isAudibleNotification } from "@/lib/notification-sound";
 
 const NOTIFY_SOUND = "/sounds/notification.wav";
-const AUDIBLE_TYPES = new Set([
-  "NEW_REQUEST",
-  "OFFER_RECEIVED",
-  "OFFER_ACCEPTED",
-  "OFFER_ACCEPTED_CUSTOMER",
-  "REQUEST_CLOSED",
-  "REQUEST_CANCELLED",
-  "REQUEST_EXPIRED",
-  "REQUEST_SHIPPED",
-  "REQUEST_DELIVERED",
-  "SELLER_APPROVED",
-  "SELLER_REJECTED",
-  "new_request",
-  "offer_received",
-  "offer_accepted",
-  "offer_accepted_customer",
-  "request_closed",
-  "request_cancelled",
-  "request_expired",
-  "request_shipped",
-  "request_delivered",
-  "seller_approved",
-  "seller_rejected",
-]);
 
-export default function NotificationBell({ initialUnread = 0 }: { initialUnread?: number }) {
+function hrefForNotification(notification: NotificationView, role?: string): string {
+  if (!notification.requestId) return "/notifications";
+  if (role === "SELLER" || notification.type.startsWith("SELLER") || notification.type === "NEW_REQUEST") {
+    return `/seller/requests/${notification.requestId}`;
+  }
+  return `/account/requests/${notification.requestId}`;
+}
+
+export default function NotificationBell({
+  initialUnread = 0,
+  role,
+}: {
+  initialUnread?: number;
+  role?: string;
+}) {
   const [unread, setUnread] = useState(initialUnread);
   const [notifications, setNotifications] = useState<NotificationView[]>([]);
   const [open, setOpen] = useState(false);
@@ -67,7 +58,7 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
       const latest = data.notifications[0];
       if (!opts?.silent && latest && lastSeenIdRef.current && latest.id !== lastSeenIdRef.current) {
         const fresh = data.notifications.find((n) => n.id === latest.id);
-        if (fresh && !fresh.isRead && AUDIBLE_TYPES.has(String(fresh.type))) playSound();
+        if (fresh && !fresh.isRead && isAudibleNotification(String(fresh.type))) playSound();
       }
       if (latest) lastSeenIdRef.current = latest.id;
       setUnread(data.unreadCount);
@@ -82,7 +73,7 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
     const interval = setInterval(() => load(), 15000);
     const onRealtime = (event: Event) => {
       const detail = (event as CustomEvent).detail as { type?: string } | undefined;
-      if (detail?.type && AUDIBLE_TYPES.has(String(detail.type))) playSound();
+      if (detail?.type && isAudibleNotification(String(detail.type))) playSound();
       load();
     };
     window.addEventListener("partshop:realtime", onRealtime);
@@ -156,7 +147,7 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
               notifications.map((notification) => (
                 <Link
                   key={notification.id}
-                  href={notification.requestId ? `/account/requests/${notification.requestId}` : "/notifications"}
+                  href={hrefForNotification(notification, role)}
                   onClick={() => setOpen(false)}
                   className={`block p-3 hover:bg-surface-hover transition-colors ${
                     notification.isRead ? "" : "bg-primary/5"

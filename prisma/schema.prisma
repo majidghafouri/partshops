@@ -54,6 +54,8 @@ enum NotificationType {
   SELLER_REGISTERED
   SELLER_APPROVED
   SELLER_REJECTED
+  NEW_MESSAGE
+  REVIEW_RECEIVED
   SYSTEM
 }
 
@@ -75,6 +77,8 @@ model User {
   requests      PartRequest[]  @relation("CustomerRequests")
   notifications Notification[]
   sessions      Session[]
+  messages      Message[]
+  reviews       Review[]
 }
 
 model Session {
@@ -119,6 +123,8 @@ model SellerProfile {
   categories     SellerCategory[]
   offers         Offer[]
   acceptedRequests PartRequest[] @relation("AcceptedSeller")
+  conversations  Conversation[]
+  reviews        Review[]
 
   @@index([status, createdAt])
 }
@@ -181,6 +187,8 @@ model PartRequest {
   offers        Offer[]        @relation("RequestOffers")
   notifications Notification[]
   attachments   Attachment[]
+  conversations Conversation[]
+  review        Review?
 
   @@index([status, expiresAt])
   @@index([customerId, createdAt])
@@ -257,6 +265,48 @@ model Attachment {
 
   @@index([requestId])
   @@index([itemId])
+}
+
+model Conversation {
+  id        String        @id @default(cuid())
+  requestId String
+  sellerId  String
+  request   PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  seller    SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  Message[]
+
+  @@unique([requestId, sellerId])
+  @@index([sellerId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Review {
+  id         String        @id @default(cuid())
+  requestId  String        @unique
+  sellerId   String
+  customerId String
+  rating     Int
+  comment    String?
+  request    PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  seller     SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customer   User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+
+  @@index([sellerId, createdAt])
 }
 
 model AuditLog {

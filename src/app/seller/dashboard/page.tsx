@@ -3,10 +3,14 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  BarChart3,
   ClipboardList,
+  Filter,
   MapPin,
   Package,
+  Search,
   Settings,
+  Star,
   Store,
   Truck,
   Users,
@@ -14,10 +18,16 @@ import {
 import { getSessionUser } from "@/lib/auth";
 import {
   getAvailableRequestsForSeller,
+  getCategoryTree,
   getSellerAcceptedRequests,
+  getSellerAnalytics,
   getSellerOffers,
   getSellerProfileByUserId,
 } from "@/lib/db";
+import {
+  hasSellerFilters,
+  parseSellerRequestFilters,
+} from "@/lib/seller-filters";
 import {
   OFFER_STATUS_CLASSES,
   OFFER_STATUS_LABELS,
@@ -37,7 +47,13 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function SellerDashboardPage() {
+export default async function SellerDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const rawFilters = await searchParams;
+  const filters = parseSellerRequestFilters(rawFilters);
   const user = await getSessionUser();
   if (!user) redirect("/auth/login?next=/seller/dashboard");
   if (user.role === "CUSTOMER") redirect("/account/requests");
@@ -48,15 +64,18 @@ export default async function SellerDashboardPage() {
   if (!profile) redirect("/seller/profile");
 
   const approved = profile.status === "APPROVED";
-  const [available, offers, accepted] = approved
+  const [available, offers, accepted, analytics, categories] = approved
     ? await Promise.all([
-        getAvailableRequestsForSeller(profile.id),
+        getAvailableRequestsForSeller(profile.id, filters),
         getSellerOffers(profile.id),
         getSellerAcceptedRequests(profile.id),
+        getSellerAnalytics(profile.id),
+        getCategoryTree(),
       ])
-    : [[], [], []];
+    : [[], [], [], null, []];
 
   const pendingOffers = offers.filter((offer) => offer.status === "PENDING");
+  const maxTrendOffers = Math.max(1, ...(analytics?.monthly.map((month) => month.offers) ?? [1]));
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
@@ -131,15 +150,124 @@ export default async function SellerDashboardPage() {
         ))}
       </div>
 
+      {approved && analytics && (
+        <section className="rounded-2xl border border-border bg-surface p-5 mb-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-black flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-primary" />
+              آمار عملکرد فروشگاه
+            </h2>
+            <span className="text-[11px] text-muted">بر اساس تمام پیشنهادهای ثبت‌شده</span>
+          </div>
+          <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: "پیشنهاد ارسال‌شده", value: new Intl.NumberFormat("fa-IR").format(analytics.totalOffers) },
+              { label: "نرخ پذیرش", value: `${new Intl.NumberFormat("fa-IR").format(analytics.acceptanceRate)}٪` },
+              { label: "مجموع سفارشات پذیرفته", value: formatPrice(analytics.earnings) },
+              {
+                label: "میانگین امتیاز",
+                value: analytics.reviewCount
+                  ? `${new Intl.NumberFormat("fa-IR").format(analytics.averageRating)} / ۵`
+                  : "—",
+              },
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-xl border border-border bg-background/50 p-3">
+                <p className="text-lg font-black text-primary">{stat.value}</p>
+                <p className="text-[10px] text-muted mt-1">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5">
+            <p className="text-[11px] font-bold text-muted mb-2">روند ۶ ماه اخیر (تعداد پیشنهاد)</p>
+            <div className="flex items-end gap-2 h-28">
+              {analytics.monthly.map((month) => (
+                <div key={month.key} className="flex-1 flex flex-col items-center justify-end gap-1.5">
+                  <span className="text-[9px] text-muted">
+                    {new Intl.NumberFormat("fa-IR").format(month.offers)}
+                  </span>
+                  <div
+                    className="w-full rounded-t-lg bg-primary/70 min-h-1"
+                    style={{ height: `${Math.max(4, (month.offers / maxTrendOffers) * 80)}px` }}
+                    title={`${month.label}: ${month.offers} پیشنهاد، ${month.accepted} پذیرفته‌شده`}
+                  />
+                  <span className="text-[9px] text-muted">{month.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="mt-3 text-[10px] text-muted flex items-center gap-1.5">
+            <Star className="w-3 h-3 text-warning" />
+            میانگین زمان پاسخ: {new Intl.NumberFormat("fa-IR").format(analytics.avgResponseMinutes)} دقیقه ·
+            {new Intl.NumberFormat("fa-IR").format(analytics.reviewCount)} نظر ثبت‌شده
+          </p>
+        </section>
+      )}
+
       {approved && (
         <>
           <section className="mb-8">
             <div className="flex items-end justify-between gap-4 mb-3">
               <div>
                 <h2 className="text-lg font-black">درخواست‌های مرتبط</h2>
-                <p className="text-xs text-muted mt-1">درخواست‌های باز در دسته‌بندی‌های فروشگاه شما.</p>
+                <p className="text-xs text-muted mt-1">
+                  {hasSellerFilters(filters)
+                    ? `${new Intl.NumberFormat("fa-IR").format(available.length)} نتیجه برای جستجوی شما`
+                    : "درخواست‌های باز در دسته‌بندی‌های فروشگاه شما."}
+                </p>
               </div>
+              {hasSellerFilters(filters) && (
+                <Link href="/seller/dashboard" className="text-[11px] font-bold text-primary hover:text-primary-hover">
+                  پاک کردن فیلترها
+                </Link>
+              )}
             </div>
+
+            <form method="get" className="rounded-2xl border border-border bg-surface p-4 mb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Filter className="w-4 h-4 text-primary" />
+                <span className="text-xs font-bold">جستجو و فیلتر</span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <label className="col-span-2 md:col-span-2 flex items-center gap-2 rounded-xl bg-background border border-border px-3">
+                  <Search className="w-4 h-4 text-muted shrink-0" />
+                  <input
+                    name="q"
+                    defaultValue={filters.q}
+                    placeholder="نام قطعه، کد فنی، توضیحات..."
+                    className="h-10 flex-1 bg-transparent text-xs outline-none"
+                  />
+                </label>
+                <select name="categoryId" defaultValue={filters.categoryId} className="h-10 rounded-xl bg-background border border-border px-2 text-xs">
+                  <option value="">همه دسته‌ها</option>
+                  {categories.map((category) => (
+                    <optgroup key={category.id} label={category.name}>
+                      <option value={category.id}>{category.name} (همه)</option>
+                      {category.children?.map((child) => (
+                        <option key={child.id} value={child.id}>{child.name}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <input name="city" defaultValue={filters.city} placeholder="شهر" className="h-10 rounded-xl bg-background border border-border px-3 text-xs" />
+                <input name="carMake" defaultValue={filters.carMake} placeholder="برند خودرو" className="h-10 rounded-xl bg-background border border-border px-3 text-xs" />
+                <input name="carModel" defaultValue={filters.carModel} placeholder="مدل خودرو" className="h-10 rounded-xl bg-background border border-border px-3 text-xs" />
+                <input name="brand" defaultValue={filters.brand} placeholder="برند قطعه" className="h-10 rounded-xl bg-background border border-border px-3 text-xs" />
+                <select name="matching" defaultValue={filters.matching} className="h-10 rounded-xl bg-background border border-border px-2 text-xs">
+                  <option value="all">همه درخواست‌ها</option>
+                  <option value="mine">فقط دسته‌های من</option>
+                </select>
+                <select name="sort" defaultValue={filters.sort} className="h-10 rounded-xl bg-background border border-border px-2 text-xs">
+                  <option value="newest">جدیدترین</option>
+                  <option value="oldest">قدیمیترین</option>
+                  <option value="expiring">نزدیک به انقضا</option>
+                  <option value="offers">بیشترین پیشنهاد</option>
+                </select>
+              </div>
+              <button type="submit" className="mt-3 h-10 px-5 rounded-xl bg-primary text-white text-xs font-bold flex items-center gap-2">
+                <Search className="w-4 h-4" />
+                اعمال فیلتر
+              </button>
+            </form>
             {available.length === 0 ? (
               <div className="rounded-2xl border border-border bg-surface p-8 text-center text-xs text-muted">
                 در حال حاضر درخواست باز مرتبطی وجود ندارد. درخواست‌های جدید به‌صورت زنده نمایش داده می‌شوند.

@@ -22,6 +22,7 @@ export default async function NotificationsPage() {
         <p className="text-sm text-muted mt-1">همه رویدادهای حساب شما در یک جا.</p>
       </div>
       <NotificationsClient
+        role={user.role}
         initial={notifications.map((notification) => ({
           id: notification.id,
           type: notification.type,

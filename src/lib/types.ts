@@ -105,6 +105,30 @@ export interface NotificationView {
   createdAt: string;
 }
 
+export interface ChatSellerOption {
+  sellerId: string;
+  shopName: string;
+}
+
+export interface ChatMessageView {
+  id: string;
+  body: string;
+  createdAt: string;
+  senderName: string;
+  isMine: boolean;
+  isSeller: boolean;
+}
+
+export interface ReviewView {
+  id: string;
+  requestId: string;
+  sellerId: string;
+  rating: number;
+  comment?: string | null;
+  createdAt: string;
+  customerName?: string;
+}
+
 export interface RealtimeEvent {
   type: string;
   title?: string;

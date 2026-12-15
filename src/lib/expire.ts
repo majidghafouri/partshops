@@ -99,6 +99,15 @@ export async function expireRequestIfNeeded(requestId: string): Promise<void> {
 
   const sellerUserIds = request.offers.map((offer) => offer.seller.userId);
   if (sellerUserIds.length > 0) {
+    await notifyUsers(
+      sellerUserIds.map((userId) => ({
+        userId,
+        type: "REQUEST_CLOSED" as const,
+        title: "درخواست منقضی شد",
+        message: `زمان درخواست «${firstItem}» به پایان رسید و بسته شد.`,
+        requestId,
+      })),
+    );
     publishToUsers(sellerUserIds, {
       type: "request_closed",
       title: "درخواست منقضی شد",

@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { getSessionUser, isApprovedSeller } from "@/lib/auth";
-import { getSellerRequest } from "@/lib/db";
+import { getRequestReview, getSellerRequest } from "@/lib/db";
 import {
   OFFER_STATUS_CLASSES,
   OFFER_STATUS_LABELS,
@@ -26,6 +26,8 @@ import LiveRefresh from "@/components/LiveRefresh";
 import OfferForm from "@/components/OfferForm";
 import SellerJobActions from "@/components/SellerJobActions";
 import AttachmentGallery from "@/components/AttachmentGallery";
+import RequestChat from "@/components/RequestChat";
+import ReviewForm, { type ReviewCardData } from "@/components/ReviewForm";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +42,24 @@ export default async function SellerRequestPage({ params }: { params: Promise<{ 
   const request = await getSellerRequest(id, user.sellerProfileId);
   if (!request) notFound();
 
+  const reviewRow = await getRequestReview(id);
+  const initialReview: ReviewCardData | null = reviewRow
+    ? {
+        id: reviewRow.id,
+        rating: reviewRow.rating,
+        comment: reviewRow.comment,
+        customerName: reviewRow.customer.name,
+        createdAt: reviewRow.createdAt.toISOString(),
+      }
+    : null;
   const approved = isApprovedSeller(user);
   const isAcceptedSeller = request.acceptedOffer?.isMine ?? false;
   const canOffer = approved && request.status === "OPEN";
   const myOffer = request.myOffer;
+  const chatSellers =
+    myOffer || isAcceptedSeller
+      ? [{ sellerId: user.sellerProfileId!, shopName: user.shopName ?? "فروشگاه شما" }]
+      : [];
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
@@ -175,6 +191,10 @@ export default async function SellerRequestPage({ params }: { params: Promise<{ 
               )}
             </section>
           )}
+
+          <ReviewForm requestId={request.id} initialReview={initialReview} canReview={false} />
+
+          <RequestChat requestId={request.id} sellers={chatSellers} />
         </div>
 
         <aside className="space-y-4">

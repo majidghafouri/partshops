@@ -88,7 +88,7 @@ export default function Header({ user, unreadCount = 0 }: { user: SessionUser | 
           <div className="flex items-center gap-1.5 mr-auto shrink-0">
             {user ? (
               <>
-                <NotificationBell initialUnread={unreadCount} />
+                <NotificationBell initialUnread={unreadCount} role={user.role} />
                 <div
                   className="relative"
                   onMouseEnter={() => setUserMenuOpen(true)}
